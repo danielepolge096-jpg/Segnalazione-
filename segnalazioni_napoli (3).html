@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Segnalazioni Napoli</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;background:#f5f6f8;color:#1a1a1a}
+h1{font-size:1.3rem}
+.card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0002}
+label{display:block;font-size:.85rem;margin:10px 0 4px;color:#555}
+input,select,textarea,button{width:100%;font:inherit;padding:10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}
+textarea{min-height:260px}
+button{background:#0b5ed7;color:#fff;border:0;margin-top:8px;cursor:pointer}
+button.sec{background:#e9ecef;color:#222}
+img{max-width:100%;border-radius:8px;margin-top:8px}
+.small{font-size:.8rem;color:#666}
+</style>
+</head>
+<body>
+<h1>📍 Segnalazioni – Comune di Napoli</h1>
+
+<div class="card">
+  <b>1. Foto e posizione</b>
+  <input type="file" id="foto" accept="image/*">
+  <img id="anteprima" hidden>
+  <div id="posInfo" class="small">La posizione viene letta dalla foto, se la fotocamera la salva.</div>
+  <button id="btnGps">Prova GPS del telefono</button>
+  <label>Oppure incolla link Google Maps o coordinate (es. 40.8265, 14.1903)</label>
+  <input id="coordIn" placeholder="https://maps.google.com/?q=40.82,14.19">
+  <button class="sec" id="btnCoord">Usa queste coordinate</button>
+  <label>Indirizzo (modificabile)</label>
+  <input id="indirizzo" placeholder="Via, civico, quartiere">
+</div>
+
+<div class="card">
+  <b>2. Problema</b>
+  <label>Tipo di problema</label>
+  <select id="tipo"></select>
+  <button class="sec" id="btnAI">Riconosci dalla foto con AI</button>
+  <div id="aiInfo" class="small">Il riconoscimento parte da solo quando carichi la foto. Senza chiave API usa un modello gratuito sul telefono.</div>
+  <label>Chiave API Anthropic (facoltativa: più precisa, resta solo nel tuo browser)</label>
+  <input id="apiKey" type="password" placeholder="sk-ant-...">
+  <label>Dettagli aggiuntivi</label>
+  <textarea id="note" style="min-height:70px" placeholder="Da quanto tempo, pericolosità, ecc."></textarea>
+</div>
+
+<div class="card">
+  <b>3. PEC / Email</b>
+  <label>Nome e cognome</label><input id="nome">
+  <label>Invia con</label>
+  <select id="canale"><option value="pec">PEC</option><option value="mail">Email ordinaria</option></select>
+  <label>Destinatario (verifica l'indirizzo sul sito dell'ente)</label>
+  <input id="dest">
+  <label>Cc</label>
+  <input id="cc">
+  <label>Oggetto</label><input id="oggetto">
+  <label>Testo</label><textarea id="testo"></textarea>
+  <button id="btnGen">Genera testo</button>
+  <button id="btnCopia" class="sec">Copia testo (per la PEC)</button>
+  <button id="btnMail">Apri email (mailto)</button>
+  <button id="btnFoto" class="sec">Scarica foto da allegare</button>
+  <p class="small">La PEC va inviata dalla tua casella PEC (copia/incolla). Il mailto non allega la foto: allegala a mano.</p>
+</div>
+
+<script>
+// Uffici: nome, indirizzi PEC e indirizzi email ordinari
+const MUN    = {nome: "Municipalità 10 – Bagnoli-Fuorigrotta", pec: ["municipalita10@pec.comune.napoli.it"], mail: ["municipalita10@comune.napoli.it"]};
+const MUNTEC = {nome: "Municipalità 10 – U.O. Attività Tecniche", pec: ["municipalita10.attivita.tecniche@pec.comune.napoli.it"], mail: []};
+const ILL    = {nome: "Comune di Napoli – Servizio Strade, Pubblica Illuminazione e Sottoservizi", pec: ["retitecnologiche.illuminazione@pec.comune.napoli.it"], mail: ["strade.illuminazione@comune.napoli.it"]};
+const ASIA   = {nome: "ASIA Napoli S.p.A. – Direzione Tecnico Operativa", pec: ["asianapoli.info@pec.it"], mail: ["direzione.operativa@asianapoli.it"]};
+const PROT   = {nome: "Comune di Napoli – Protocollo", pec: ["protocollo@pec.comune.napoli.it"], mail: ["protocollo.generale@comune.napoli.it"]};
+// tipo: [non usato, uffici destinatari, uffici in Cc]
+const ENTI = {
+  "Buca stradale / asfalto dissestato": [null, [MUN, MUNTEC], [PROT]],
+  "Rifiuti abbandonati / cassonetti": [null, [ASIA], []],
+  "Illuminazione pubblica spenta": [null, [ILL], [PROT]],
+  "Verde pubblico / alberi pericolosi": [null, [MUN, MUNTEC], [PROT]],
+  "Perdita d'acqua / fognatura": [null, [MUN], [PROT]],
+  "Segnaletica / semaforo": [null, [MUN, MUNTEC], [PROT]],
+  "Marciapiede / barriere architettoniche": [null, [MUN, MUNTEC], [PROT]],
+  "Altro": [null, [MUN], [PROT]]
+};
+function indirizzi(uffici, canale) { return [...new Set(uffici.flatMap(u => u[canale]))].join(","); }
+function setDest(tipo) {
+  const c = $("canale").value, [, a, cc] = ENTI[tipo];
+  $("dest").value = indirizzi(a, c);
+  $("cc").value = indirizzi(cc, c);
+}
+const $ = id => document.getElementById(id);
+let coords = null, fotoDataUrl = null;
+for (const k in ENTI) $("tipo").add(new Option(k, k));
+["nome","apiKey"].forEach(k => { try { $(k).value = localStorage.getItem(k) || ""; } catch(e){} });
+["nome","apiKey"].forEach(k => $(k).addEventListener("change", () => { try { localStorage.setItem(k, $(k).value); } catch(e){} }));
+
+async function setCoords(lat, lon, fonte, acc) {
+  coords = {latitude: lat, longitude: lon};
+  $("posInfo").textContent = `Lat ${lat.toFixed(6)}, Lon ${lon.toFixed(6)} (${fonte}${acc ? ", ±" + Math.round(acc) + " m" : ""})`;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=it&lat=${lat}&lon=${lon}`);
+    const j = await r.json(); if (j.display_name) $("indirizzo").value = j.display_name;
+  } catch(e) { $("posInfo").textContent += " – indirizzo non trovato, scrivilo a mano."; }
+}
+
+function tiffGps(v, b) {
+  const le = v.getUint16(b) === 0x4949, u16 = p => v.getUint16(b + p, le), u32 = p => v.getUint32(b + p, le);
+  const ifd = u32(4); let n = u16(ifd), gps = null;
+  for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (u16(e) === 0x8825) gps = u32(e + 8); }
+  if (gps == null) return null;
+  n = u16(gps); const t = {};
+  for (let i = 0; i < n; i++) { const e = gps + 2 + i * 12; t[u16(e)] = e; }
+  if (!t[2] || !t[4]) return null;
+  const rat = p => { const o = u32(p + 8); let s = 0; for (let k = 0; k < 3; k++) s += u32(o + k * 8) / (u32(o + k * 8 + 4) || 1) / Math.pow(60, k); return s; };
+  let lat = rat(t[2]), lon = rat(t[4]);
+  if (String.fromCharCode(v.getUint8(b + t[1] + 8)) === "S") lat = -lat;
+  if (String.fromCharCode(v.getUint8(b + t[3] + 8)) === "W") lon = -lon;
+  return [lat, lon];
+}
+function exifGps(buf) {
+  try {
+    const v = new DataView(buf); if (v.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o < v.byteLength - 4) {
+      const m = v.getUint16(o), len = v.getUint16(o + 2);
+      if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return tiffGps(v, o + 10);
+      if ((m & 0xFF00) !== 0xFF00) break;
+      o += 2 + len;
+    }
+  } catch(e) {}
+  return null;
+}
+
+// GPS dentro file HEIC/HEIF: cerca l'intestazione Exif e legge il blocco TIFF
+function heicGps(buf) {
+  try {
+    const u = new Uint8Array(buf), v = new DataView(buf);
+    const lim = Math.min(u.length - 12, 4000000);
+    for (let i = 0; i < lim; i++) {
+      if (u[i] === 0x45 && u[i+1] === 0x78 && u[i+2] === 0x69 && u[i+3] === 0x66 && u[i+4] === 0 && u[i+5] === 0) {
+        const t = i + 6;
+        if ((u[t] === 0x4D && u[t+1] === 0x4D) || (u[t] === 0x49 && u[t+1] === 0x49)) {
+          const g = tiffGps(v, t); if (g) return g;
+        }
+      }
+    }
+  } catch(e) {}
+  return null;
+}
+function caricaHeic() {
+  if (window.heic2any) return Promise.resolve();
+  return new Promise((ok, ko) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+    s.onload = ok; s.onerror = () => ko(new Error("convertitore HEIC non caricato (serve internet)"));
+    document.head.appendChild(s);
+  });
+}
+
+$("foto").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const buf = await f.arrayBuffer();
+  const g = exifGps(buf) || heicGps(buf);
+  if (g && isFinite(g[0]) && isFinite(g[1])) setCoords(g[0], g[1], "dalla foto");
+  else $("posInfo").textContent = "La foto non contiene la posizione. Usa il GPS del telefono o incolla un link Google Maps.";
+  let blob = f;
+  if (/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name)) {
+    $("aiInfo").textContent = "⏳ Converto la foto HEIC in JPEG...";
+    try {
+      await caricaHeic();
+      const out = await heic2any({blob: f, toType: "image/jpeg", quality: 0.85});
+      blob = Array.isArray(out) ? out[0] : out;
+    } catch(err) {
+      $("aiInfo").textContent = "Impossibile convertire la foto HEIC: " + err.message + ". Prova a scattarla in formato JPEG o fai uno screenshot.";
+      return;
+    }
+  }
+  const r = new FileReader();
+  r.onload = () => { fotoDataUrl = r.result; $("anteprima").src = r.result; $("anteprima").hidden = false; riconosci(true); };
+  r.readAsDataURL(blob);
+};
+
+$("btnGps").onclick = () => {
+  $("posInfo").textContent = "Rilevo posizione...";
+  if (!navigator.geolocation) return $("posInfo").textContent = "GPS non disponibile in questa pagina.";
+  navigator.geolocation.getCurrentPosition(
+    p => setCoords(p.coords.latitude, p.coords.longitude, "GPS", p.coords.accuracy),
+    err => $("posInfo").textContent = "GPS bloccato da Chrome su file locali (" + err.message + "). Usa la posizione della foto o incolla un link Google Maps.",
+    {enableHighAccuracy: true, timeout: 15000});
+};
+
+$("btnCoord").onclick = () => {
+  const m = $("coordIn").value.match(/(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/);
+  if (!m) return alert("Coordinate non riconosciute. Esempio: 40.8265, 14.1903");
+  setCoords(parseFloat(m[1]), parseFloat(m[2]), "inserite a mano");
+};
+
+// Riduce la foto (max 1280 px, JPEG) per restare sotto i limiti dell'API
+function ridimensiona(dataUrl, max = 1280) {
+  return new Promise((ok, ko) => {
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, max / Math.max(im.width, im.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      ok(c.toDataURL("image/jpeg", 0.85));
+    };
+    im.onerror = () => ko(new Error("immagine non leggibile"));
+    im.src = dataUrl;
+  });
+}
+
+let ultimaDescrAI = "";
+
+// Riconoscimento locale (senza chiave): modello CLIP eseguito nel browser
+let clfPromise = null;
+const ETICHETTE = [
+  ["a photo of a pothole or broken asphalt on a road", "Buca stradale / asfalto dissestato", "buca o asfalto dissestato sulla carreggiata"],
+  ["a photo of garbage, trash bags and abandoned waste on the street", "Rifiuti abbandonati / cassonetti", "rifiuti abbandonati sulla strada"],
+  ["a photo of a street light pole that is broken or turned off", "Illuminazione pubblica spenta", "punto luce spento o danneggiato"],
+  ["a photo of a fallen tree, dangerous branches or overgrown vegetation", "Verde pubblico / alberi pericolosi", "albero o vegetazione pericolosa"],
+  ["a photo of a water leak, flooded street or sewer problem", "Perdita d'acqua / fognatura", "perdita d'acqua o problema alla fognatura"],
+  ["a photo of a traffic light or a damaged road sign", "Segnaletica / semaforo", "semaforo o segnaletica danneggiata"],
+  ["a photo of a cracked sidewalk or an obstacle on a pavement", "Marciapiede / barriere architettoniche", "marciapiede dissestato o ostacolato"],
+  ["a photo of a generic street scene", "Altro", "problema da descrivere"]
+];
+async function riconosciLocale(imgUrl) {
+  $("aiInfo").textContent = "⏳ Carico il modello (solo la prima volta, può richiedere un minuto)...";
+  if (!clfPromise) clfPromise = import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3")
+    .then(m => m.pipeline("zero-shot-image-classification", "Xenova/clip-vit-base-patch32"));
+  let clf;
+  try { clf = await clfPromise; } catch(e) { clfPromise = null; throw e; }
+  $("aiInfo").textContent = "🔍 Analizzo la foto...";
+  const out = await clf(imgUrl, ETICHETTE.map(e => e[0]), {hypothesis_template: "{}"});
+  const top = out[0], e = ETICHETTE.find(x => x[0] === top.label) || ETICHETTE[ETICHETTE.length - 1];
+  const pct = Math.round(top.score * 100);
+  $("tipo").value = e[1];
+  const desc = "Possibile " + e[2] + ".";
+  let note = $("note").value;
+  if (ultimaDescrAI && note.startsWith(ultimaDescrAI)) note = note.slice(ultimaDescrAI.length).replace(/^\n/, "");
+  ultimaDescrAI = desc;
+  $("note").value = desc + (note ? "\n" + note : "");
+  $("aiInfo").textContent = (pct >= 40 ? "✅ Probabile: " : "❓ Non sono sicuro, forse: ") + e[1] + " (" + pct + "%). Controlla e correggi se serve.";
+  genera();
+}
+async function riconosci(auto) {
+  const key = $("apiKey").value.trim();
+  if (!fotoDataUrl) { if (!auto) alert("Carica prima una foto."); return; }
+  $("aiInfo").textContent = "🔍 Analizzo la foto...";
+  $("btnAI").disabled = true;
+  try {
+    const small = await ridimensiona(fotoDataUrl);
+    if (!key) { await riconosciLocale(small); $("btnAI").disabled = false; return; }
+    const data = small.split(",")[1];
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body: JSON.stringify({
+        model: "claude-sonnet-5-5", max_tokens: 200,
+        messages: [{role:"user", content:[
+          {type:"image", source:{type:"base64", media_type:"image/jpeg", data}},
+          {type:"text", text:"Questa foto mostra un problema urbano a Napoli. Rispondi SOLO con una di queste categorie esatte, poi '|' e una descrizione oggettiva di una riga (cosa si vede, dimensioni o gravità se evidenti):\n" + Object.keys(ENTI).join("\n")}
+        ]}]
+      })
+    });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error.message);
+    const [cat, ...rest] = j.content[0].text.split("|");
+    const desc = rest.join("|").trim();
+    const match = Object.keys(ENTI).find(k => cat.trim().startsWith(k)) || "Altro";
+    $("tipo").value = match;
+    // sostituisce la descrizione AI precedente, mantiene le note scritte a mano
+    let note = $("note").value;
+    if (ultimaDescrAI && note.startsWith(ultimaDescrAI)) note = note.slice(ultimaDescrAI.length).replace(/^\n/, "");
+    ultimaDescrAI = desc;
+    $("note").value = desc + (note ? "\n" + note : "");
+    $("aiInfo").textContent = "✅ Riconosciuto: " + match + ". Controlla e correggi se serve.";
+    genera();
+  } catch(e) {
+    $("aiInfo").textContent = "Errore AI: " + e.message + ". Scegli il tipo a mano.";
+  }
+  $("btnAI").disabled = false;
+}
+$("btnAI").onclick = () => riconosci(false);
+
+function genera() {
+  const t = $("tipo").value; setDest(t);
+  const ente = ENTI[t][1].map(u => u.nome).join("\n");
+  const data = new Date().toLocaleDateString("it-IT");
+  const gps = coords ? `\nCoordinate GPS: ${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)} (https://maps.google.com/?q=${coords.latitude},${coords.longitude})` : "";
+  $("oggetto").value = `Segnalazione: ${t} – ${$("indirizzo").value || "Napoli"}`;
+  $("testo").value =
+`Spett.le ${ente}
+
+Oggetto: ${$("oggetto").value}
+
+Il/La sottoscritto/a ${$("nome").value || "[Nome e Cognome]"} segnala quanto segue.
+
+In data ${data} ho rilevato il seguente problema: ${t.toLowerCase()}.
+Luogo: ${$("indirizzo").value || "[indirizzo]"}.${gps}
+${$("note").value ? "\nDettagli: " + $("note").value + "\n" : ""}
+La situazione può costituire un rischio per la pubblica incolumità e/o un degrado per il decoro urbano. Si allega documentazione fotografica.
+
+Si chiede di intervenire con urgenza per la risoluzione e di ricevere riscontro sulle azioni intraprese, ai sensi della L. 241/1990.
+
+Distinti saluti,
+${$("nome").value || "[Nome e Cognome]"}
+Data: ${data}`;
+}
+$("btnGen").onclick = genera;
+const aggDest = () => setDest($("tipo").value);
+$("tipo").onchange = aggDest; $("canale").onchange = aggDest; aggDest();
+$("btnCopia").onclick = async () => { await navigator.clipboard.writeText($("testo").value); alert("Testo copiato. Incollalo nella tua PEC."); };
+$("btnMail").onclick = () => {
+  const lista = s => s.split(",").filter(Boolean).map(encodeURIComponent).join(",");
+  location.href = `mailto:${lista($("dest").value)}?cc=${lista($("cc").value)}&subject=${encodeURIComponent($("oggetto").value)}&body=${encodeURIComponent($("testo").value)}`;
+};
+$("btnFoto").onclick = () => {
+  if (!fotoDataUrl) return alert("Nessuna foto.");
+  const a = document.createElement("a"); a.href = fotoDataUrl; a.download = "segnalazione.jpg"; a.click();
+};
+</script>
+</body>
+</html>
