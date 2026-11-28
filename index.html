@@ -411,6 +411,8 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
     protocollo: "protocollo@pec.comune.napoli.it",
     igiene: "igiene.citta@pec.comune.napoli.it",
     polizia: "polizialocale.coordinamento@pec.comune.napoli.it",
+    polamb: "polizialocale.uoiaes@pec.comune.napoli.it",
+    polfuo: "polizialocale.fuorigrotta@pec.comune.napoli.it",
     strade: "strade.sottoservizi@pec.comune.napoli.it",
     viabilita: "viabilita.traffico@pec.comune.napoli.it",
     trasporto: "trasporto.pubblico@pec.comune.napoli.it",
@@ -423,20 +425,21 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   var ASIA_PEC = "asianapoli.info@pec.it";
   /* Per ogni voce della checklist: a = destinatari principali, cc = altri uffici, asia = aggiungi anche ASIA */
   var DEST = {
-    v1: { a: [ASIA_PEC, P.igiene], cc: [P.mun10tec, P.polizia], asia: false },
-    v2: { a: [ASIA_PEC, P.igiene], cc: [P.polizia, P.mun10tec, P.strade], asia: false },
-    v3: { a: [P.polizia, P.patrimonio], cc: [P.mun10tec, P.arredo, P.igiene], asia: false },
+    v1: { a: [ASIA_PEC, P.igiene], cc: [P.polfuo, P.polamb, P.mun10tec], asia: false },
+    v2: { a: [ASIA_PEC, P.igiene, P.polamb], cc: [P.polfuo, P.mun10tec, P.strade], asia: false },
+    v3: { a: [P.polfuo, P.patrimonio], cc: [P.mun10tec, P.arredo, P.igiene], asia: false },
     v4: { a: [ASIA_PEC, P.igiene], cc: [P.mun10tec, P.strade], asia: false },
-    v5: { a: [P.illum], cc: [P.mun10tec, P.strade, P.polizia], asia: false },
-    v6: { a: [P.mun10tec, P.mun10], cc: [P.viabilita, P.polizia, P.strade], asia: false },
-    v7: { a: [P.mun10tec, P.mun10], cc: [P.strade, P.viabilita, P.polizia], asia: false },
+    v5: { a: [P.illum], cc: [P.mun10tec, P.strade, P.polfuo], asia: false },
+    v6: { a: [P.mun10tec, P.mun10], cc: [P.viabilita, P.polfuo, P.strade], asia: false },
+    v7: { a: [P.mun10tec, P.mun10], cc: [P.strade, P.viabilita, P.polfuo], asia: false },
     v8: { a: [P.mun10tec, P.mun10], cc: [P.strade, P.viabilita, P.arredo], asia: false },
     v9: { a: [P.trasporto], cc: [P.mun10tec, P.viabilita, P.arredo], asia: false },
-    v10: { a: [P.verde], cc: [P.mun10tec, P.polizia, P.strade], asia: false },
+    v10: { a: [P.verde], cc: [P.mun10tec, P.polfuo, P.strade], asia: false },
     v11: { a: [P.verde], cc: [P.mun10tec, P.igiene, P.arredo], asia: false },
-    v12: { a: [P.arredo], cc: [P.mun10tec, P.verde, P.polizia], asia: false },
-    v13: { a: [P.patrimonio], cc: [P.mun10tec, P.polizia, P.arredo], asia: false }
+    v12: { a: [P.arredo], cc: [P.mun10tec, P.verde, P.polfuo], asia: false },
+    v13: { a: [P.patrimonio], cc: [P.mun10tec, P.polfuo, P.arredo], asia: false }
   };
+
   var KEY = "fuorigrotta-libera-v1";
 
   var S = load();
@@ -782,9 +785,10 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
         field(p.id, "to", "A", pec.to, false) + field(p.id, "cc", "Cc", pec.cc, false) +
         
         field(p.id, "ogg", "Oggetto", pec.oggetto, false) + field(p.id, "body", "Testo", pec.corpo, true) +
-        (p.photos ? '<div class="note">' + p.photos + " foto: con «Invia con foto allegate» scegli la tua app di posta e le foto sono già allegate. Gli indirizzi sono copiati: incollali nel campo «A».</div>" : "") +
+        (p.photos ? '<div class="note">' + p.photos + " foto: con «PEC con foto (Gmail)» scegli Gmail e le foto sono già allegate. Gli indirizzi PEC sono copiati: incollali nel campo «A» e scegli la PEC come mittente.</div>" : "") +
         (thumbs ? '<div class="thumbs">' + thumbs + "</div>" : "") +
-        '<div class="row">' + (p.photos ? '<button class="btn primary sm" data-pact="share" data-id="' + p.id + '">Invia con foto allegate</button>' : "") + '<button class="btn ' + (p.photos ? "" : "primary ") + 'sm" data-pact="mail" data-id="' + p.id + '">Apri nella mail</button>' +
+        '<div class="row">' + (p.photos ? '<button class="btn primary sm" data-pact="share" data-id="' + p.id + '">PEC con foto (Gmail)</button>' : "") + '<button class="btn ' + (p.photos ? "" : "primary ") + 'sm" data-pact="mail" data-id="' + p.id + '">Apri nella mail</button>' +
+        '<button class="btn ' + (p.photos ? "" : "primary ") + 'sm" data-pact="pecmail" data-id="' + p.id + '">Apri PEC in Gmail</button>' +
         
         '<button class="btn sm" data-pact="all" data-id="' + p.id + '">Copia tutto</button>' +
         '<button class="btn sm" data-pact="sent" data-id="' + p.id + '">' + "Segna come inviata" + "</button>" +
@@ -815,24 +819,46 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
     else if (act === "share") {
       var xp = S.problems.filter(function (x) { return x.id === id; })[0], xs = buildPec(xp), xf = FILES[id] || [];
       var xT = $("f-" + id + "-to"), xC = $("f-" + id + "-cc");
-      var xm = splitAddr(xT ? xT.value : xs.to).concat(splitAddr(xC ? xC.value : xs.cc)).map(emailOf).filter(Boolean);
-      var xpr = emailOf(P.protocollo); if (xpr) xm.unshift(xpr);
-      if (EMAIL_VOCE[xp.voceId]) xm.push(EMAIL_VOCE[xp.voceId]);
-      xm = xm.filter(function (x, k) { return xm.indexOf(x) === k; });
+      var xpa = splitAddr(xT ? xT.value : xs.to).concat(splitAddr(xC ? xC.value : xs.cc)), xm = xpa.filter(function (x, k) { return xpa.indexOf(x) === k; });
       if (!xf.length) { flash(b, "Foto non trovate: usa «Apri nella mail»"); return; }
       var xfiles = xf.map(function (f, i) { return new File([f], "foto-" + (i + 1) + (/\.[a-z0-9]+$/i.test(f.name) ? f.name.slice(f.name.lastIndexOf(".")) : ".jpg"), { type: f.type || "image/jpeg" }); });
       if (!(navigator.canShare && navigator.canShare({ files: xfiles }))) { flash(b, "Telefono non supportato: usa «Apri nella mail»"); return; }
       try { if (xm.length) navigator.clipboard.writeText(xm.join(", ")); } catch (x) {}
       navigator.share({ files: xfiles, title: xs.oggetto, text: xs.corpo }).then(function () { flash(b, "Fatto"); }, function (err) { if (!err || err.name !== "AbortError") flash(b, "Condivisione non riuscita"); });
     }
+    else if (act === "pecmail") {
+      /* Bozza già compilata nel programma di posta del telefono, con gli indirizzi PEC (campi A e Cc), oggetto e testo.
+         Va inviata dall'account PEC: scegli la tua PEC come mittente. */
+      var qp = S.problems.filter(function (x) { return x.id === id; })[0], qps = buildPec(qp), qT = $("f-" + id + "-to"), qC = $("f-" + id + "-cc");
+      var qTo = splitAddr(qT ? qT.value : qps.to), qCc = splitAddr(qC ? qC.value : qps.cc).filter(function (x) { return qTo.indexOf(x) < 0; });
+      if (!qTo.length) { flash(b, "Manca l'indirizzo PEC nel campo A"); return; }
+      var qQ = "?subject=" + encodeURIComponent(qps.oggetto) + (qCc.length ? "&cc=" + encodeURIComponent(qCc.join(",")) : "") + "&body=" + encodeURIComponent(qps.corpo);
+      var qMail = "mailto:" + qTo.join(",") + qQ;
+      /* Android: apre direttamente Gmail con la bozza compilata; se Gmail non c'è ripiega sul programma di posta predefinito. */
+      if (/android/i.test(navigator.userAgent)) {
+        window.location.href = "intent:" + qTo.join(",") + qQ + "#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=com.google.android.gm;S.browser_fallback_url=" + encodeURIComponent(qMail) + ";end";
+      } else {
+        window.location.href = qMail;
+      }
+    }
+    else if (act === "aruba") {
+      /* PEC già compilata: indirizzi PEC (campi A e Cc), oggetto e testo. Su Android provo a passarla all'app Aruba PEC come
+         messaggio da inviare; se l'app non la accetta ripiega sul programma di posta predefinito, sempre già compilato. */
+      var ap = S.problems.filter(function (x) { return x.id === id; })[0], aps = buildPec(ap), aT = $("f-" + id + "-to"), aC = $("f-" + id + "-cc");
+      var aTo = splitAddr(aT ? aT.value : aps.to), aCc = splitAddr(aC ? aC.value : aps.cc).filter(function (x) { return aTo.indexOf(x) < 0; });
+      var aQ = "?subject=" + encodeURIComponent(aps.oggetto) + (aCc.length ? "&cc=" + encodeURIComponent(aCc.join(",")) : "") + "&body=" + encodeURIComponent(aps.corpo);
+      var aMail = "mailto:" + aTo.join(",") + aQ;
+      if (!aTo.length) { flash(b, "Manca l'indirizzo PEC nel campo A"); return; }
+      if (/android/i.test(navigator.userAgent)) {
+        window.location.href = "intent:" + aTo.join(",") + aQ + "#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=it.aruba.pec.mobile;S.browser_fallback_url=" + encodeURIComponent(aMail) + ";end";
+      } else {
+        window.location.href = aMail;
+      }
+    }
     else if (act === "mail") {
       var mp = S.problems.filter(function (x) { return x.id === id; })[0], ms = buildPec(mp);
       var mT = $("f-" + id + "-to"), mC = $("f-" + id + "-cc");
-      var proto = emailOf(P.protocollo);
-      var all = splitAddr(mT ? mT.value : ms.to).concat(splitAddr(mC ? mC.value : ms.cc)).map(emailOf).filter(Boolean);
-      if (EMAIL_VOCE[mp.voceId]) all.push(EMAIL_VOCE[mp.voceId]);
-      var toE = proto ? [proto] : [], ccE = all.filter(function (x, k) { return x !== proto && all.indexOf(x) === k; });
-      if (!toE.length && ccE.length) { toE = ccE; ccE = []; }
+      var msp = mailSplit(mT ? mT.value : ms.to, mC ? mC.value : ms.cc, mp.voceId), toE = msp.to, ccE = msp.cc;
       if (!toE.length) {
         flash(b, "Manca l'email ordinaria dell'ufficio");
         var det = document.querySelector("#viewProb > details.prob"); if (det) { det.open = true; try { det.scrollIntoView({ block: "start" }); } catch (x) {} }
@@ -858,7 +884,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   /* ---------- Email ordinarie degli uffici ---------- */
   var UFFICI = [
     ["mun10", "Municipalità 10"], ["mun10tec", "Municipalità 10 – attività tecniche"], ["protocollo", "Protocollo generale"],
-    ["igiene", "Igiene città"], ["polizia", "Polizia Locale"], ["strade", "Strade e sottoservizi"], ["viabilita", "Viabilità e traffico"],
+    ["igiene", "Igiene città"], ["polizia", "Polizia Locale"], ["polamb", "Polizia ambientale (U.O. Investigativa Ambientale)"], ["polfuo", "Polizia Locale – U.O. Fuorigrotta"], ["strade", "Strade e sottoservizi"], ["viabilita", "Viabilità e traffico"],
     ["trasporto", "Trasporto pubblico"], ["verde", "Verde città"], ["arredo", "Arredo e mobilità"], ["patrimonio", "Patrimonio"], ["illum", "Illuminazione pubblica"]
   ];
   function splitAddr(v) { return String(v || "").split(/[;,\s]+/).filter(Boolean); }
@@ -866,7 +892,9 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   var EMAIL_DEFAULT = {};
   EMAIL_DEFAULT[P.mun10] = "municipalita10@comune.napoli.it";
   EMAIL_DEFAULT[P.mun10tec] = "municipalita10.attivita.tecniche@comune.napoli.it";
-  EMAIL_DEFAULT[P.polizia] = "polizialocale.fuorigrotta@comune.napoli.it";
+  EMAIL_DEFAULT[P.polizia] = "polizialocale.segreteriacomandante@comune.napoli.it";
+  EMAIL_DEFAULT[P.polfuo] = "polizialocale.fuorigrotta@comune.napoli.it";
+  EMAIL_DEFAULT[P.polamb] = "polizialocale.uoiaes@comune.napoli.it";
   EMAIL_DEFAULT[P.protocollo] = "protocollo.generale@comune.napoli.it";
   EMAIL_DEFAULT[ASIA_PEC] = "direzione.operativa@asianapoli.it";
   EMAIL_DEFAULT[P.viabilita] = "viabilita.traffico@comune.napoli.it";
@@ -880,6 +908,18 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   /* Email in più per singola voce della checklist (illuminazione va a un ufficio a parte). */
   var EMAIL_VOCE = { v5: "strade.illuminazione@comune.napoli.it" };
   function emailOf(pec) { var e = S.emails && S.emails[pec]; return e || EMAIL_DEFAULT[pec] || ""; }
+  /* Destinatari della mail: «A» = gli uffici principali del campo A (es. ASIA e Igiene città per i rifiuti); «Cc» = gli altri uffici + Protocollo generale. */
+  function mailSplit(toStr, ccStr, voceId) {
+    function uniq(l) { return l.filter(function (x, k) { return l.indexOf(x) === k; }); }
+    var proto = emailOf(P.protocollo);
+    var toE = uniq(splitAddr(toStr).map(emailOf).filter(Boolean));
+    var rest = splitAddr(ccStr).map(emailOf).filter(Boolean);
+    if (proto) rest.push(proto);
+    if (voceId && EMAIL_VOCE[voceId]) rest.push(EMAIL_VOCE[voceId]);
+    var ccE = uniq(rest).filter(function (x) { return toE.indexOf(x) < 0; });
+    if (!toE.length && ccE.length) { toE = proto && ccE.indexOf(proto) >= 0 ? [proto] : ccE.slice(0, 1); ccE = ccE.filter(function (x) { return toE.indexOf(x) < 0; }); }
+    return { to: toE, cc: ccE };
+  }
   function renderEmails() {
     var rows = UFFICI.map(function (u) { return [P[u[0]], u[1]]; }).concat([[ASIA_PEC, "ASIA"]]);
     var done = rows.filter(function (r) { return emailOf(r[0]); }).length;
@@ -964,11 +1004,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
     var h = S.history.filter(function (x) { return x.id === b.getAttribute("data-hid"); })[0]; if (!h) return;
     if (b.getAttribute("data-hact") === "done") { h.done = !h.done; h.doneTs = h.done ? Date.now() : null; save(); renderStorico(); return; }
     if (b.getAttribute("data-hact") === "soll") {
-      var proto = emailOf(P.protocollo);
-      var all = splitAddr(h.to).concat(splitAddr(h.cc)).map(emailOf).filter(Boolean);
-      if (h.voce && EMAIL_VOCE[h.voce]) all.push(EMAIL_VOCE[h.voce]);
-      var toE = proto ? [proto] : [], ccE = all.filter(function (x, k) { return x !== proto && all.indexOf(x) === k; });
-      if (!toE.length && ccE.length) { toE = ccE; ccE = []; }
+      var hsp = mailSplit(h.to, h.cc, h.voce), toE = hsp.to, ccE = hsp.cc;
       if (!toE.length) { flash(b, "Manca l'email ordinaria dell'ufficio"); return; }
       var n = (h.solleciti ? h.solleciti.length : 0) + 1;
       var ogg = "SOLLECITO" + (n > 1 ? " n. " + n : "") + " – " + h.oggetto;
