@@ -1171,12 +1171,21 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   }
   // Se Nominatim non da' il civico, cerca il numero piu' vicino (entro 80 m) su OpenStreetMap via Overpass.
   // Preferisce la stessa via (confronto tollerante: "Via Leopardi" = "Via Giacomo Leopardi"); se non la trova prende il piu' vicino in assoluto.
+  var qrCivMsg = "";
   function qrViaKey(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\b(via|viale|piazza|largo|corso|vico|salita|calata|traversa|rampa)\b/g, "").replace(/[^a-z0-9]/g, ""); }
   async function qrCivicoVicino(lat, lon, road) {
     try {
       var q = '[out:json][timeout:15];nwr(around:80,' + lat + ',' + lon + ')["addr:housenumber"];out center tags 80;';
-      var r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-      var els = (await r.json()).elements || [], rk = qrViaKey(road), same = "", sd = 1e9, any = "", ad = 1e9;
+      var eps = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"], els = null;
+      qrCivMsg = "";
+      for (var ei = 0; ei < eps.length && !els; ei++) {
+        try {
+          var r = await fetch(eps[ei], { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+          if (r.ok) els = (await r.json()).elements || [];
+        } catch (e2) {}
+      }
+      if (!els) { qrCivMsg = "il servizio mappe non risponde, riprova con «Usa il GPS del telefono»"; return null; }
+      var rk = qrViaKey(road), same = "", sd = 1e9, any = "", ad = 1e9;
       els.forEach(function (e) {
         var t = e.tags || {}, c = e.center || e; if (c.lat == null || !t["addr:housenumber"]) return;
         var d = Math.hypot((c.lat - lat) * 111000, (c.lon - lon) * 111000 * Math.cos(lat * Math.PI / 180));
@@ -1186,6 +1195,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
       });
       if (same) return { civ: same, approx: sd > 25 };
       if (any) return { civ: any, approx: true };
+      qrCivMsg = "nelle mappe qui vicino non ci sono numeri civici";
       return null;
     } catch (e) { return null; }
   }
@@ -1203,7 +1213,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
       if (civ && (fonte === "GPS" || !$("qrCiv").value.trim())) $("qrCiv").value = civ;
       var trovata = road ? qrAreaDaVia(road, a) : null;
       if (trovata) $("qrArea").value = trovata.ar.id;
-      $("qrPos").textContent = base + (road ? " · " + road + (civ ? " " + civ + (approx ? " (civico più vicino: controllalo)" : "") : " · civico non trovato, scrivilo") : " · via non trovata, scrivila.") +
+      $("qrPos").textContent = base + (road ? " · " + road + (civ ? " " + civ + (approx ? " (civico più vicino: controllalo)" : "") : " · civico non trovato" + (qrCivMsg ? " (" + qrCivMsg + ")" : "") + ", scrivilo") : " · via non trovata, scrivila.") +
         (trovata ? " · Area: " + trovata.q.nome + " – " + trovata.ar.nome + (trovata.dubbio ? " (controlla: la via è in più aree)" : "") : (road ? " · area non riconosciuta, sceglila." : ""));
     } catch (e) { $("qrPos").textContent = base + " · indirizzo non trovato, scrivi la via."; }
   }
