@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Quartieri Liberi</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1d4ea8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f1f4f8; --surface: #ffffff; --fg: #14202e; --muted: #566679; --line: #d3dae4;
+  --accent: #1d4ea8; --accent-fg: #ffffff;
+  --ok: #1d7448; --ok-bg: #e1f2e8; --warn: #8f5a00; --warn-bg: #faeed3; --crit: #b3261e; --crit-bg: #fae3e0;
+  --font-d: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --font-b: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-m: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1620; --surface: #172230; --fg: #e8edf3; --muted: #9aa9bb; --line: #2b3a4b;
+    --accent: #7ba6ee; --accent-fg: #0e1620;
+    --ok: #6fcf9b; --ok-bg: #173a29; --warn: #e8b650; --warn-bg: #3b2f12; --crit: #f28d85; --crit-bg: #40201e;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-b); font-size: 16px; line-height: 1.45;
+  padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+img { max-width: 100%; }
+.wrap { max-width: 640px; margin: 0 auto; display: grid; gap: 16px; }
+header.top { padding-top: 16px; display: grid; gap: 12px; }
+h1 { font-family: var(--font-d); font-weight: 700; font-size: 2rem; letter-spacing: .01em; margin: 0; text-transform: uppercase; }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.tabs button { font: 600 .85rem var(--font-b); padding: 11px 2px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.qtabs { display: grid; grid-template-columns: repeat(2, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.qtabs button { font: 600 1rem var(--font-b); padding: 11px 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.qtabs button:nth-child(n+3) { border-top: 1px solid var(--line); }
+.qtabs button:nth-child(even) { border-left: 1px solid var(--line); }
+.qtabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.label { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h2 { font-family: var(--font-d); font-weight: 700; font-size: 1.35rem; margin: 0; text-transform: uppercase; letter-spacing: .02em; }
+input[type="text"], textarea { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+textarea { resize: vertical; min-height: 84px; }
+.meta { color: var(--muted); font-size: .9rem; }
+.btn { font: 600 .95rem var(--font-b); padding: 10px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; text-decoration: none; display: inline-block; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.danger { color: var(--crit); }
+.btn.sm { padding: 6px 10px; font-size: .85rem; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#map { width: 100%; height: auto; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#map g.z { cursor: pointer; outline: none; }
+#map g.z polygon { stroke: var(--surface); stroke-width: 4; stroke-linejoin: round; fill-opacity: .45; }
+#map g.z.sel polygon { fill-opacity: .95; stroke: var(--fg); stroke-width: 9; }
+#map g.z circle { fill: var(--accent); stroke: var(--surface); stroke-width: 4; }
+#map g.z.vis circle { fill: var(--ok); }
+#map g.z.pr circle { fill: var(--crit); }
+#map g.z text { fill: var(--accent-fg); font: 700 32px var(--font-b); text-anchor: middle; pointer-events: none; }
+#map .land { fill: var(--ok); fill-opacity: .18; }
+#map .st text { fill: var(--fg); fill-opacity: .8; font: 600 25px var(--font-b); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 6; stroke-linejoin: round; stroke-opacity: .85; }
+#map .lbl { fill: var(--muted); font: 600 28px var(--font-b); text-anchor: middle; pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; color: var(--muted); }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+.areaName { font-family: var(--font-d); font-weight: 700; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .02em; line-height: 1.15; }
+.numeri { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.numrow { display: flex; flex-direction: column; align-items: stretch; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.numtxt { min-width: 0; }
+.numlbl { font-size: .75rem; color: var(--muted); line-height: 1.2; }
+.numval { font-family: var(--font-d); font-weight: 700; font-size: 1.2rem; letter-spacing: .02em; line-height: 1.2; }
+.numrow input { margin-top: 4px; padding: 6px 8px; font-size: .9rem; }
+.numbtns { display: flex; gap: 6px; }
+.numbtns .btn { padding: 6px 8px; font-size: .85rem; text-align: center; }
+.numbtns a.btn { flex: 1; }
+.btn.emerg { background: var(--crit); border-color: var(--crit); color: #fff; }
+.badge { display: inline-block; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: var(--ok-bg); color: var(--ok); }
+.streets { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.streets li { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.streets li span { min-width: 0; font-weight: 500; }
+.macro { display: grid; gap: 0; }
+.macro > h2 { padding-bottom: 8px; border-bottom: 2px solid var(--fg); }
+.voce { border-bottom: 1px solid var(--line); padding: 10px 0; display: grid; gap: 10px; }
+.voce:last-child { border-bottom: 0; }
+.voce-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.voce-name { font-weight: 500; min-width: 0; }
+.saved { font-size: .85rem; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { font: 600 .85rem var(--font-b); border: 0; padding: 8px 14px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on-ok { background: var(--ok-bg); color: var(--ok); }
+.seg button.on-pr { background: var(--crit-bg); color: var(--crit); }
+.pform { display: grid; gap: 10px; background: var(--bg); border-radius: 8px; padding: 12px; }
+.pform .two { display: grid; grid-template-columns: 1fr 96px; gap: 8px; }
+.pform .luoghi { display: grid; gap: 8px; }
+.pform .three { display: grid; grid-template-columns: 1fr 84px 40px; gap: 8px; align-items: center; }
+.pform .three .btn { padding: 8px 0; }
+.pform label.f { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+.grav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.grav label { position: relative; text-align: center; padding: 8px 4px; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; font-size: .9rem; cursor: pointer; background: var(--surface); }
+.grav input { position: absolute; opacity: 0; pointer-events: none; }
+.grav label.on { border-width: 2px; }
+.grav .g-lieve.on { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.grav .g-media.on { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.grav .g-urgente.on { background: var(--crit-bg); color: var(--crit); border-color: var(--crit); }
+.chips { display: flex; flex-wrap: wrap; align-items: center; }
+.chips .label { width: 100%; margin-bottom: 6px; }
+.chip { font: 500 .85rem var(--font-b); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 6px 12px; margin: 0 6px 6px 0; cursor: pointer; }
+.err { color: var(--crit); background: var(--crit-bg); border: 1px solid var(--crit); border-radius: 6px; padding: 10px 12px; font-size: 1rem; font-weight: 600; }
+.pill { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; }
+.pill.lieve { background: var(--ok-bg); color: var(--ok); }
+.pill.media { background: var(--warn-bg); color: var(--warn); }
+.pill.urgente { background: var(--crit-bg); color: var(--crit); }
+details.prob { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+details.prob > summary { list-style: none; cursor: pointer; padding: 14px 16px; display: grid; gap: 4px; }
+details.prob > summary::-webkit-details-marker { display: none; }
+.prob-title { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.prob-body { padding: 14px 16px 16px; display: grid; gap: 12px; border-top: 1px solid var(--line); }
+.field { display: grid; gap: 4px; }
+.field .fh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.field input, .field textarea { font-family: var(--font-m); font-size: .85rem; }
+.thumbs { display: flex; gap: 6px; flex-wrap: wrap; }
+.thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.note { font-size: .85rem; color: var(--muted); border-left: 3px solid var(--warn); padding-left: 10px; }
+.empty { text-align: center; color: var(--muted); padding: 28px 12px; }
+.sent { color: var(--ok); font-weight: 600; }
+.pct { margin-left: auto; font-size: .75rem; color: var(--muted); font-weight: 600; }
+.sem { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--crit); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--crit); flex: none; }
+.sem.ok { background: var(--ok); box-shadow: 0 0 0 1px var(--ok); }
+.filebtn { position: relative; overflow: hidden; }
+.fileinp { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 100px; }
+select { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<script>window.onerror=function(m,s,l){var d=document.createElement("div");d.style.cssText="background:#b3261e;color:#fff;padding:10px;font:14px sans-serif";d.textContent="Errore: "+m+" (riga "+l+")";document.body.insertBefore(d,document.body.firstChild);};</script>
+<noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
+<div class="wrap">
+  <header class="top">
+    <h1 id="hTitle">Fuorigrotta</h1>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabMappa" aria-selected="true" data-tab="mappa">Mappa</button>
+      <button role="tab" id="tabSegn" aria-selected="false" data-tab="segnala">Segnala</button>
+      <button role="tab" id="tabProb" aria-selected="false" data-tab="problemi">Problemi <span id="probCount"></span></button>
+      <button role="tab" id="tabStor" aria-selected="false" data-tab="storico">Storico <span id="storCount"></span></button>
+    </div>
+  </header>
+
+  <main id="viewMappa" class="wrap" style="padding:0">
+    <section class="card" aria-label="Numeri utili">
+      <div class="label">Chiama subito</div>
+      <div id="numeri" class="numeri"></div>
+    </section>
+
+    <section class="card" id="ingCard" hidden>
+      <div class="row"><h2>Ingombranti ASIA</h2><span class="pct" id="ingPct"></span></div>
+      <div class="meta">Numero ASIA: <strong id="ingTel"></strong>. Dopo la chiamata annota qui cosa ritirano e il numero di prenotazione.</div>
+      <form id="ingForm" class="pform" novalidate>
+        <input type="text" name="via" placeholder="Via e civico (es. Via Leopardi 12)" autocomplete="off">
+        <input type="text" name="cosa" placeholder="Cosa ritirano (es. divano, frigorifero)" autocomplete="off">
+        <input type="text" name="num" placeholder="Numero prenotazione (facoltativo)" autocomplete="off">
+        <div class="err" data-err hidden></div>
+        <div class="row"><button class="btn primary" type="submit">Salva segnalazione</button><button class="btn" type="button" id="ingClose">Chiudi</button></div>
+      </form>
+      <div id="ingList" class="wrap" style="padding:0"></div>
+    </section>
+
+    <section class="card" aria-label="Scelta del quartiere">
+      <div class="label">Quartiere</div>
+      <div class="qtabs" id="qSel" role="tablist"></div>
+    </section>
+
+    <section class="card">
+      <div class="label">Tocca un'area</div>
+      <svg id="map" viewBox="300 130 920 790" role="group" aria-label="Mappa del quartiere">
+        <g id="mapBg"></g>
+        <g id="mapZones"></g>
+        <g class="st" id="mapLbl" aria-hidden="true"></g>
+      </svg>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:var(--accent)"></i>da controllare</span>
+        <span><i style="background:var(--ok)"></i>visitata</span>
+        <span><i style="background:var(--crit)"></i>con problemi</span>
+      </div>
+    </section>
+
+    <div id="areaPanel" class="wrap" style="padding:0" hidden>
+      <section class="card">
+        <div class="areaName" id="areaNome"></div>
+        <div class="meta" id="areaInfo"></div>
+        <div class="label">Strade dell'area</div>
+        <ul class="streets" id="areaStrade"></ul>
+        <div class="row">
+          <button class="btn primary sm" id="btnVisita">Segna come visitata oggi</button>
+          <button class="btn sm" id="btnReset">Azzera checklist</button>
+        </div>
+        <div class="meta" id="areaMsg" hidden></div>
+      </section>
+      <div class="row" style="justify-content:space-between">
+        <div class="label">Checklist</div>
+        <div class="meta" id="progress"></div>
+      </div>
+      <div id="checklist" class="wrap" style="padding:0"></div>
+    </div>
+  </main>
+
+  <main id="viewSegnala" class="wrap" style="padding:0" hidden>
+    <div class="note">Scatta o scegli una foto: l'app prova a riconoscere il tipo di problema e a leggere la posizione. Controlla sempre il tipo prima di salvare. Il problema salvato compare in «Problemi» con la PEC pronta.</div>
+    <form id="qrForm" class="card pform" novalidate>
+      <div class="label">1. Foto</div>
+      <div class="row">
+        <label class="btn sm filebtn">Scegli dalla galleria<input class="fileinp" type="file" id="qrFoto" accept="image/*,.heic,.heif" multiple></label>
+        <label class="btn sm filebtn">Scatta foto<input class="fileinp" type="file" id="qrScatta" accept="image/*" capture="environment"></label>
+        <button type="button" class="btn sm" id="qrClear">Togli le foto</button>
+      </div>
+      <div class="row"><button type="button" class="btn primary sm" id="qrSalva" hidden>💾 Salva la foto nel telefono</button></div>
+      <div class="thumbs" id="qrThumbs"></div>
+      <div class="meta" id="qrInfo">Nessuna foto aggiunta.</div>
+      <details class="apik">
+        <summary>Riconoscimento più preciso con chiave Anthropic (facoltativa)</summary>
+        <label class="f">Chiave API (resta solo in questo telefono)<input type="password" id="qrKey" placeholder="sk-ant-..." autocomplete="off"></label>
+      </details>
+
+      <div class="label">2. Dove</div>
+      <label class="f">Area<select id="qrArea"></select></label>
+      <div class="meta" id="qrPos">La posizione viene letta dalla foto, se la fotocamera la salva.</div>
+      <div class="two"><input type="text" id="qrVia" placeholder="Via" autocomplete="off"><input type="text" id="qrCiv" placeholder="Civico" autocomplete="off"></div>
+      <div class="row"><button type="button" class="btn sm" id="qrGps">Usa il GPS del telefono</button></div>
+
+      <div class="label">3. Problema</div>
+      <label class="f">Tipo<select id="qrVoce"></select></label>
+      <div class="row"><button type="button" class="btn sm" id="qrAI">Riconosci dalla foto</button></div>
+      <div class="grav" role="radiogroup" aria-label="Gravità">
+        <label class="g-lieve"><input type="radio" name="qrgrav" value="lieve">Lieve</label>
+        <label class="g-media on"><input type="radio" name="qrgrav" value="media" checked>Media</label>
+        <label class="g-urgente"><input type="radio" name="qrgrav" value="urgente">Urgente</label>
+      </div>
+      <label class="f">Nota<textarea id="qrNota" placeholder="Nota facoltativa: cosa hai visto, da quanto tempo, se è un pericolo"></textarea></label>
+      <div class="err" id="qrErr" hidden></div>
+      <div class="row"><button class="btn primary" type="submit">Salva problema</button></div>
+    </form>
+  </main>
+
+  <main id="viewProb" class="wrap" style="padding:0" hidden>
+    <div class="note">I destinatari cambiano in base al tipo di problema. Gli indirizzi PEC vengono da un elenco online non ufficiale: verificali sul sito del Comune di Napoli prima dell'invio. Nei problemi urgenti si aggiunge in Cc la Polizia Locale. I campi A e Cc sono modificabili.</div>
+    <details class="prob">
+      <summary><div class="prob-title">Email ordinarie degli uffici</div><div class="meta" id="emailsInfo"></div></summary>
+      <div class="prob-body" id="emailsBox"></div>
+    </details>
+    <div id="probList" class="wrap" style="padding:0"></div>
+  </main>
+
+  <main id="viewStor" class="wrap" style="padding:0" hidden>
+    <div class="note">Qui restano tutte le PEC che segni come inviate, anche se poi elimini il problema.</div>
+    <div class="row"><button class="btn sm" id="btnStorCopy">Copia elenco</button><button class="btn sm" id="btnExp">Esporta backup</button><label class="btn sm filebtn">Importa backup<input class="fileinp" type="file" id="inImp" accept=".json,application/json"></label></div>
+    <div id="storList" class="wrap" style="padding:0"></div>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var AREE_F = [
+    { id: "r1", nome: "Rione Miraglia", strade: ["Via Giovan Battista Marino", "Via Francesco Galeota", "Via Giulia Gonzaga", "Via Pietro Jacopo De Gennaro"] },
+    { id: "r2", nome: "Piazzale Tecchio", strade: ["Piazzale Vincenzo Tecchio", "Via Claudio", "Via Gennaro Fermariello"] },
+    { id: "r3", nome: "Viale Augusto – Settore 1", strade: ["Viale Augusto (primo tratto)|Viale Augusto", "Via Francesco Degni"] },
+    { id: "r4", nome: "Viale Augusto – Settore 2", strade: ["Tratto restante di Viale Augusto|Viale Augusto"] },
+    { id: "r5", nome: "Piazza Italia", strade: ["Piazza Italia", "Via Fuorigrotta"] },
+    { id: "r6", nome: "Viale Kennedy", strade: ["Viale John Fitzgerald Kennedy e accessi|Viale John Fitzgerald Kennedy"] },
+    { id: "r7", nome: "Via Lepanto", strade: ["Via Lepanto", "Via Giovan Battista Licata"] },
+    { id: "r8", nome: "Via Leopardi – Settore Nord", strade: ["Via Giacomo Leopardi (tratto nord)|Via Giacomo Leopardi", "Via Enrico Arlotta", "Via Pomponio Gaurico", "Via Benedetto Cariteo", "Via Luigi Pirandello", "Via Luigi Tansillo"] },
+    { id: "r9", nome: "Via Leopardi – Settore Sud", strade: ["Via Giacomo Leopardi (tratto sud)|Via Giacomo Leopardi", "Piazza Alessandro Lala", "Via Caio Duilio", "Via Francesco Cerlone"] },
+    { id: "r10", nome: "Rione Lauro – Consalvo", strade: ["Via Consalvo e traverse|Via Consalvo"] },
+    { id: "r11", nome: "Marc'Antonio", strade: ["Via Marc'Antonio", "Piazza Marcantonio Colonna"] },
+    { id: "r12", nome: "Via Diocleziano", strade: ["Via Diocleziano", "Tratto di Via Giulio Cesare|Via Giulio Cesare"] },
+    { id: "r13", nome: "Via Campegna", strade: ["Via Campegna e traverse|Via Campegna"] },
+    { id: "r14", nome: "Via Terracina", strade: ["Via Terracina", "Cupa Vicinale Terracina"] }
+  ];
+
+  var MAPPA_F = [
+    { c: "#378ADD", p: "435,152 630,245 585,320 385,245", x: 500, y: 225 },
+    { c: "#639922", p: "390,245 590,305 580,360 360,300", x: 440, y: 294 },
+    { c: "#EF9F27", p: "330,315 400,300 600,360 705,385 690,415 450,432 330,395", x: 410, y: 380 },
+    { c: "#E24B4A", p: "360,440 450,432 690,415 700,432 520,505 400,490", x: 463, y: 466 },
+    { c: "#7F77DD", p: "370,565 500,505 590,525 560,600 430,645 385,590", x: 480, y: 550 },
+    { c: "#1D9E75", p: "310,730 555,590 680,590 650,640 330,770", x: 547, y: 621 },
+    { c: "#97C459", p: "540,690 650,625 715,630 650,700 560,725 535,700", x: 620, y: 686 },
+    { c: "#639922", p: "890,245 1000,210 1055,235 1060,300 930,320", x: 958, y: 254 },
+    { c: "#97C459", p: "930,330 1060,275 1105,330 1105,410 960,420", x: 1020, y: 330 },
+    { c: "#EF9F27", p: "1005,425 1105,415 1105,520 1010,520", x: 1048, y: 465 },
+    { c: "#AFA9EC", p: "995,525 1115,530 1120,610 990,605", x: 1047, y: 562 },
+    { c: "#97C459", p: "960,610 1120,610 1120,715 960,680", x: 1035, y: 653 },
+    { c: "#ED93B1", p: "830,740 890,685 1040,740 1045,800 940,790", x: 905, y: 731 },
+    { c: "#85B7EB", p: "1010,740 1135,745 1190,780 1195,895 1100,850", x: 1092, y: 785 }
+  ];
+
+  var AREE_A = [
+    { id: "a1", nome: "Ippodromo di Agnano", strade: ["Piazzale Ippodromo di Agnano", "Svincolo Agnano"] },
+    { id: "a2", nome: "Via Nuova di Agnano", strade: ["Via Nuova di Agnano"] },
+    { id: "a3", nome: "Via Vecchia di Agnano", strade: ["Via Vecchia di Agnano"] },
+    { id: "a4", nome: "Astroni", strade: ["Via Agnano Astroni", "Via Vicinale Abbandonata agli Astroni", "Via Beccadelli", "Via Pisciarelli e traverse|Via Pisciarelli"] },
+    { id: "a5", nome: "Masseria Grande", strade: ["Via Vicinale per Agnano Masseria Grande"] },
+    { id: "a6", nome: "Pendio di Agnano", strade: ["Via Tacito", "Via Candia"] }
+  ];
+  var MAPPA_A = [
+    { c: "#378ADD", p: "660,495 940,500 960,700 780,730 650,690", x: 800, y: 620 },
+    { c: "#EF9F27", p: "960,505 1170,460 1180,700 1130,880 980,740", x: 1075, y: 650 },
+    { c: "#1D9E75", p: "330,460 640,490 620,680 575,880 350,820", x: 480, y: 660 },
+    { c: "#639922", p: "330,200 640,165 700,300 650,470 340,440", x: 520, y: 310 },
+    { c: "#7F77DD", p: "660,165 1160,210 1170,440 800,470 710,300", x: 910, y: 320 },
+    { c: "#ED93B1", p: "640,710 800,750 970,730 1110,895 600,895", x: 820, y: 810 }
+  ];
+  var AREE_B = [
+    { id: "b2", nome: "Strade vicinali e cupe", strade: ["Via Provinciale San Gennaro", "Cavone San Laise", "Cupa Capano a Bagnoli", "Via Vicinale Murate", "Via Vicinale Murate o degli Sbirri|Via Vicinale Murate", "Via Vicinale Muro Scoperto", "Strada Vicinale Montespina", "Via Vicinale Pietro Micca"] },
+    { id: "b3", nome: "Via Leonardi Cattolica", strade: ["Via Pasquale Leonardi Cattolica (tratto Bagnoli)|Via Pasquale Leonardi Cattolica", "Via Amadeo Bordiga", "Via Rodolfo Morandi", "Via Francesco Scandone"] },
+    { id: "b4", nome: "Viale della Liberazione", strade: ["Viale della Liberazione", "Viale Messina", "Via Amedeo Maiuri", "Via Raffaele Ruggiero", "Via Felice Pollio", "Via Alfredo Paolella"] },
+    { id: "b5", nome: "Piazza Bagnoli e Via Acate", strade: ["Piazza Bagnoli", "Via Bagnoli", "Via Acate", "Piazza di Pozzuoli", "Via di Pozzuoli", "Piazza Seneca", "Piazza Gaetano Salvemini", "Piazzetta Girolamo Giusso", "Via Girolamo Giusso"] },
+    { id: "b6", nome: "Via Plinio e dintorni", strade: ["Via Plinio", "Via Cicerone", "Via Svetonio", "Via Ovidio", "Via Tibullo", "Via Ennio", "Via Terenzio"] },
+    { id: "b7", nome: "Via Caio Mario e Via Lucio Silla", strade: ["Via Caio Mario", "Via Lucio Silla", "Via Silio Italico", "Traversa Silio Italico|Via Silio Italico", "Via Asinio Pollione"] },
+    { id: "b8", nome: "Via Enea e dintorni", strade: ["Via Enea", "Via Eurialo", "Traversa Eurialo|Via Eurialo", "Via di Niso", "Via Ilioneo", "Via Lavinia", "Via Sibilla", "Via Miseno", "Via Ascanio", "Prolungamento di Via Ascanio|Via Ascanio", "Via Boezio"] },
+    { id: "b9", nome: "Via Starza e traverse", strade: ["Cupa Starza", "Via Girolamo Cerbone", "Via Alessandro D'Alessandro", "Via Pietro Summonte", "Via Diomede Carafa", "Traversa Privata Diomede Carafa|Via Diomede Carafa", "Via Salvatore Ferrara", "Via Carmela Ferrara"] },
+    { id: "b10", nome: "Coroglio e Nisida", strade: ["Via Coroglio", "Discesa Coroglio (civici 35-37)|Discesa Coroglio", "Cupa Coroglio", "Via Nisida", "Sbarcatoio Nisida", "Viale Campi Flegrei"] }
+  ];
+  var MAPPA_B = [
+    { c: "#639922", p: "758,195 1185,185 1190,312 770,318", x: 835, y: 252 },
+    { c: "#EF9F27", p: "352,337 735,327 728,454 345,460", x: 430, y: 394 },
+    { c: "#7F77DD", p: "770,337 1190,327 1186,454 760,460", x: 835, y: 394 },
+    { c: "#1D9E75", p: "345,479 722,469 735,596 352,602", x: 430, y: 536 },
+    { c: "#97C459", p: "758,479 1185,469 1190,596 770,602", x: 835, y: 536 },
+    { c: "#E24B4A", p: "352,621 735,611 728,738 345,744", x: 430, y: 678 },
+    { c: "#85B7EB", p: "770,621 1190,611 1186,738 760,744", x: 835, y: 678 },
+    { c: "#ED93B1", p: "345,763 722,753 735,880 352,886", x: 430, y: 820 },
+    { c: "#AFA9EC", p: "758,763 1185,753 1190,880 770,886", x: 835, y: 820 }
+  ];
+  var AREE_C = [
+    { id: "c1", nome: "Viale Cavalleggeri d'Aosta", strade: ["Viale Cavalleggeri d'Aosta", "Traversa Cavalleggeri d'Aosta", "Via della Caserma di Cavalleria"] },
+    { id: "c2", nome: "Via Divisione Siena", strade: ["Via Divisione Siena", "I Traversa Divisione Siena|Via Divisione Siena", "II Traversa Divisione Siena|Via Divisione Siena", "Via Filippo de Grenet"] },
+    { id: "c3", nome: "Via Venezia Giulia", strade: ["Via Venezia Giulia", "Via Dalmazia", "Via Amerigo Crispo", "Via Giuseppe Testa", "Via Nervesa della Battaglia"] },
+    { id: "c4", nome: "Via Luigi Rizzo", strade: ["Via Luigi Rizzo", "Via Redipuglia", "Via San Donà", "Via Daniele Manin"] },
+    { id: "c5", nome: "Via Cincinnato", strade: ["Via Cincinnato", "Via Cesare Fera", "Via Giacinto De Sivo"] },
+    { id: "c6", nome: "Via Diocleziano e Piazza Neghelli", strade: ["Via Diocleziano", "Piazza Neghelli", "Cupa del Poligono"] },
+    { id: "c7", nome: "Via Campegna", strade: ["Via Campegna", "Via Martiri di Nassirya", "Via Vicinale Festignano", "Via Pasquale Leonardi Cattolica"] }
+  ];
+  var MAPPA_C = [
+    { c: "#378ADD", p: "700,180 960,170 990,430 710,445", x: 840, y: 300 },
+    { c: "#639922", p: "340,200 660,180 680,440 360,430", x: 510, y: 300 },
+    { c: "#EF9F27", p: "1000,170 1180,200 1190,440 1020,430", x: 1100, y: 300 },
+    { c: "#7F77DD", p: "360,470 700,480 690,700 380,700", x: 530, y: 580 },
+    { c: "#ED93B1", p: "730,485 1180,465 1190,700 720,705", x: 950, y: 580 },
+    { c: "#1D9E75", p: "400,740 700,735 690,885 410,880", x: 550, y: 800 },
+    { c: "#97C459", p: "730,740 1180,725 1170,885 730,885", x: 950, y: 800 }
+  ];
+  var QU = {
+    fuorigrotta: { id: "fuorigrotta", nome: "Fuorigrotta", luogo: "Fuorigrotta", maps: "Fuorigrotta, Napoli", aree: AREE_F, mappa: MAPPA_F,
+      bg: '<ellipse class="land" cx="845" cy="400" rx="75" ry="52"/><text class="lbl" x="760" y="508">Fuorigrotta</text>',
+      st: '<text x="565" y="398" transform="rotate(6 565 398)">Viale Augusto</text><text x="585" y="462" transform="rotate(-28 585 462)">Viale Augusto</text><text x="430" y="712" transform="rotate(-30 430 712)">Viale Kennedy</text><text x="975" y="500" transform="rotate(-78 975 500)">Via Consalvo</text><text x="1010" y="716" transform="rotate(20 1010 716)">Via Diocleziano</text><text x="915" y="385" transform="rotate(-68 915 385)">Via Leopardi</text><text x="595" y="738" transform="rotate(-28 595 738)">Via Lepanto</text><text x="915" y="783" transform="rotate(10 915 783)">Via Campegna</text><text x="1125" y="838" transform="rotate(22 1125 838)">Via Terracina</text><text x="470" y="338">Piazzale Tecchio</text><text x="480" y="600">Piazza Italia</text><text x="1020" y="383">Piazza Lala</text>' },
+    agnano: { id: "agnano", nome: "Agnano", luogo: "Agnano", maps: "Agnano, Napoli", aree: AREE_A, mappa: MAPPA_A,
+      bg: '<text class="lbl" x="760" y="150">Agnano (schema non in scala)</text>',
+      st: '<text x="520" y="385">Via Agnano Astroni</text><text x="910" y="395">Masseria Grande</text><text x="800" y="700">Piazzale Ippodromo</text><text x="1128" y="720" transform="rotate(-80 1128 720)">Via Nuova di Agnano</text><text x="415" y="740" transform="rotate(-85 415 740)">Via Vecchia di Agnano</text><text x="820" y="870">Via Tacito</text>' },
+    bagnoli: { id: "bagnoli", nome: "Bagnoli", luogo: "Bagnoli", maps: "Bagnoli, Napoli", aree: AREE_B, mappa: MAPPA_B,
+      bg: '<text class="lbl" x="760" y="150">Bagnoli (schema non in scala)</text>',
+      st: '<text x="1025" y="261">Strade vicinali</text><text x="590" y="403">Leonardi Cattolica</text><text x="1025" y="403">Viale Liberazione</text><text x="590" y="545">Piazza Bagnoli</text><text x="1025" y="545">Via Plinio</text><text x="590" y="687">Caio Mario e Silla</text><text x="1025" y="687">Via Enea</text><text x="590" y="829">Via Starza</text><text x="1025" y="829">Coroglio e Nisida</text>' },
+    cavalleggeri: { id: "cavalleggeri", nome: "Cavalleggeri", luogo: "Cavalleggeri d'Aosta", maps: "Napoli", aree: AREE_C, mappa: MAPPA_C,
+      bg: '<text class="lbl" x="760" y="150">Cavalleggeri d\'Aosta (schema non in scala)</text>',
+      st: '<text x="840" y="375">Viale Cavalleggeri</text><text x="510" y="375">Divisione Siena</text><text x="1100" y="375">Venezia Giulia</text><text x="530" y="655">Via Luigi Rizzo</text><text x="950" y="655">Via Cincinnato</text><text x="550" y="875">Via Diocleziano</text><text x="950" y="875">Via Campegna</text>' }
+  };
+  var QORD = ["fuorigrotta", "agnano", "bagnoli", "cavalleggeri"];
+  var AREE = [], QOF = {}, CUR = QU.fuorigrotta;
+  QORD.forEach(function (k) { QU[k].aree.forEach(function (a) { AREE.push(a); QOF[a.id] = k; }); });
+  function areaFull(ar) { return QU[QOF[ar.id]].nome + " – " + ar.nome; }
+  function qOfArea(id) { return QU[QOF[id]] || QU.fuorigrotta; }
+
+  var MACRO = [
+    { nome: "Decoro e pulizia", voci: [
+      { id: "v1", nome: "Rifiuti e cestini", tipo: "Rifiuti e cestini", tech: false },
+      { id: "v2", nome: "Discariche abusive e deiezioni", tipo: "Discarica abusiva", tech: false },
+      { id: "v3", nome: "Graffiti e vandalismo", tipo: "Graffiti e vandalismo", tech: false },
+      { id: "v4", nome: "Pulizia di marciapiedi e strade", tipo: "Pulizia stradale", tech: false }
+    ]},
+    { nome: "Sicurezza e viabilità", voci: [
+      { id: "v5", nome: "Illuminazione", tipo: "Illuminazione pubblica", tech: true },
+      { id: "v6", nome: "Segnaletica", tipo: "Segnaletica stradale", tech: true },
+      { id: "v7", nome: "Buche e asfalto", tipo: "Strade e asfalto", tech: true },
+      { id: "v8", nome: "Accessibilità (rampe e marciapiedi)", tipo: "Accessibilità", tech: true },
+      { id: "v9", nome: "Fermate bus", tipo: "Fermata bus", tech: true }
+    ]},
+    { nome: "Verde e spazi pubblici", voci: [
+      { id: "v10", nome: "Alberi e potature", tipo: "Verde pubblico (alberi)", tech: true },
+      { id: "v11", nome: "Aiuole e prati", tipo: "Verde pubblico (aiuole)", tech: true },
+      { id: "v12", nome: "Panchine, giochi e arredi", tipo: "Arredo urbano", tech: true },
+      { id: "v13", nome: "Edifici pubblici", tipo: "Edificio pubblico", tech: true }
+    ]}
+  ];
+  var VOCI = {};
+  MACRO.forEach(function (m) { m.voci.forEach(function (v) { VOCI[v.id] = v; }); });
+
+  var INTRO = "Con la presente segnalazione portiamo alla vostra attenzione una criticità che abbiamo trovato in questa zona del quartiere {Q}. Di seguito indichiamo con precisione l'ubicazione, il tipo di problema, il grado di urgenza e le foto allegate, così da facilitare la verifica da parte degli uffici competenti. Chiediamo cortesemente la presa in carico della segnalazione, l'indicazione dei tempi previsti per l'intervento e un riscontro scritto all'indirizzo da cui parte questa PEC. Ringraziamo sentitamente per l'attenzione e per la preziosa collaborazione.";
+  /* Destinatari PEC. Fonte: elenco online non ufficiale delle PEC del Comune di Napoli: verificali sul sito del Comune. */
+  var P = {
+    mun10: "municipalita10@pec.comune.napoli.it",
+    mun10tec: "municipalita10.attivita.tecniche@pec.comune.napoli.it",
+    protocollo: "protocollo@pec.comune.napoli.it",
+    igiene: "igiene.citta@pec.comune.napoli.it",
+    polizia: "polizialocale.coordinamento@pec.comune.napoli.it",
+    strade: "strade.sottoservizi@pec.comune.napoli.it",
+    viabilita: "viabilita.traffico@pec.comune.napoli.it",
+    trasporto: "trasporto.pubblico@pec.comune.napoli.it",
+    verde: "verde.citta@pec.comune.napoli.it",
+    arredo: "arredo.mobilita@pec.comune.napoli.it",
+    patrimonio: "tecnico.patrimonio@pec.comune.napoli.it",
+    illum: "retitecnologiche.illuminazione@pec.comune.napoli.it"
+  };
+  /* PEC di ASIA per le segnalazioni dei cittadini: scrivila qui tra le virgolette quando la conosci. Verrà messa in Cc per rifiuti e pulizia. */
+  var ASIA_PEC = "asianapoli.info@pec.it";
+  /* Per ogni voce della checklist: a = destinatari principali, cc = altri uffici, asia = aggiungi anche ASIA */
+  var DEST = {
+    v1: { a: [ASIA_PEC, P.igiene], cc: [], asia: false },
+    v2: { a: [ASIA_PEC, P.igiene], cc: [P.polizia], asia: false },
+    v3: { a: [P.polizia], cc: [P.mun10tec], asia: false },
+    v4: { a: [ASIA_PEC, P.igiene], cc: [], asia: false },
+    v5: { a: [P.illum], cc: [P.mun10tec], asia: false },
+    v6: { a: [P.mun10tec, P.mun10], cc: [P.viabilita], asia: false },
+    v7: { a: [P.mun10tec, P.mun10], cc: [P.strade], asia: false },
+    v8: { a: [P.mun10tec, P.mun10], cc: [P.strade], asia: false },
+    v9: { a: [P.trasporto], cc: [P.mun10tec], asia: false },
+    v10: { a: [P.verde], cc: [P.mun10tec], asia: false },
+    v11: { a: [P.verde], cc: [P.mun10tec], asia: false },
+    v12: { a: [P.arredo], cc: [P.mun10tec], asia: false },
+    v13: { a: [P.patrimonio], cc: [P.mun10tec], asia: false }
+  };
+  var KEY = "fuorigrotta-libera-v1";
+
+  var S = load();
+  if (!S.history) S.history = [];
+  if (!S.bgV2) {
+    ["b1", "b2", "b3", "b4", "b5"].forEach(function (k) { if (S.visits) delete S.visits[k]; if (S.checks) delete S.checks[k]; });
+    S.bgV2 = 1; save();
+  }
+  var PHOTOS = {};
+  var FILES = {};
+  var DB = null;
+  function dbOpen(cb) {
+    try {
+      var r = indexedDB.open("fl-photos", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("ph"); };
+      r.onsuccess = function () { DB = r.result; cb(); };
+      r.onerror = function () { cb(); };
+    } catch (e) { cb(); }
+  }
+  function dbPut(id, files) { if (!DB || !files.length) return; try { DB.transaction("ph", "readwrite").objectStore("ph").put(files, id); } catch (e) {} }
+  function dbDel(id) { if (!DB) return; try { DB.transaction("ph", "readwrite").objectStore("ph").delete(id); } catch (e) {} }
+  function dbGet(id, cb) {
+    if (!DB) return cb([]);
+    try { var q = DB.transaction("ph").objectStore("ph").get(id); q.onsuccess = function () { cb(q.result || []); }; q.onerror = function () { cb([]); }; }
+    catch (e) { cb([]); }
+  }
+  function loadPhotos() {
+    S.problems.forEach(function (p) {
+      if (!p.photos || FILES[p.id]) return;
+      dbGet(p.id, function (files) {
+        if (!files.length) return;
+        FILES[p.id] = files;
+        PHOTOS[p.id] = files.map(function (f) { try { return URL.createObjectURL(f); } catch (x) { return null; } }).filter(Boolean);
+        renderProblems();
+      });
+    });
+  }
+  var draftVoce = null;
+  var draftFiles = [];
+
+  function fresh() { return { v: 1, areaId: null, visits: {}, checks: {}, problems: [], seq: 0, history: [] }; }
+  function load() {
+    try { var r = JSON.parse(localStorage.getItem(KEY)); if (r && r.v === 1) return r; } catch (e) {}
+    return fresh();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function isoDay(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function fmtIso(iso) { var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
+  function daysSince(iso) {
+    var p = iso.split("-"); var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var t = new Date(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    return Math.round((t - d) / 86400000);
+  }
+  function areaById(id) { for (var i = 0; i < AREE.length; i++) if (AREE[i].id === id) return AREE[i]; return null; }
+  function strada(s) { var p = s.split("|"); return { label: p[0], via: p[1] || p[0] }; }
+  function mapsUrl(via) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(via + ", " + CUR.maps); }
+  function checksOf(id) { if (!S.checks[id]) S.checks[id] = {}; return S.checks[id]; }
+  function areaHasProblems(id) { return S.problems.some(function (p) { return p.areaId === id; }); }
+
+  if (S.areaId && !areaById(S.areaId)) S.areaId = null;
+
+  /* ---------- Tabs ---------- */
+  function showTab(name) {
+    if (name !== "problemi" && name !== "storico" && name !== "segnala") name = "mappa";
+    $("viewSegnala").hidden = name !== "segnala";
+    $("tabSegn").setAttribute("aria-selected", String(name === "segnala"));
+    if (name === "segnala") qrFill();
+    $("viewMappa").hidden = name !== "mappa";
+    $("viewProb").hidden = name !== "problemi";
+    $("viewStor").hidden = name !== "storico";
+    $("tabMappa").setAttribute("aria-selected", String(name === "mappa"));
+    $("tabProb").setAttribute("aria-selected", String(name === "problemi"));
+    $("tabStor").setAttribute("aria-selected", String(name === "storico"));
+    try { history.replaceState(null, "", "#" + name); } catch (e) {}
+  }
+  document.querySelector(".tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-tab]"); if (b) showTab(b.getAttribute("data-tab"));
+  });
+
+  /* ---------- Mappa ---------- */
+  var NS = "http://www.w3.org/2000/svg";
+  var ZONES = {};
+  function scegliArea(id) {
+    if (id === S.areaId) return;
+    S.areaId = id; draftVoce = null; draftFiles = [];
+    save(); renderArea(); renderChecklist();
+    try { $("areaPanel").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+  }
+  function buildMap() {
+    var g = $("mapZones"); g.innerHTML = ""; ZONES = {};
+    $("mapBg").innerHTML = CUR.bg; $("mapLbl").innerHTML = CUR.st;
+    CUR.aree.forEach(function (a, i) {
+      var m = CUR.mappa[i];
+      var z = document.createElementNS(NS, "g");
+      z.setAttribute("class", "z");
+      z.setAttribute("tabindex", "0");
+      z.setAttribute("role", "button");
+      z.setAttribute("aria-label", "Area " + (i + 1) + ", " + a.nome);
+      var p = document.createElementNS(NS, "polygon");
+      p.setAttribute("points", m.p); p.style.fill = m.c;
+      var c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", m.x); c.setAttribute("cy", m.y); c.setAttribute("r", "30");
+      var t = document.createElementNS(NS, "text");
+      t.setAttribute("x", m.x); t.setAttribute("y", m.y + 11); t.textContent = i + 1;
+      z.appendChild(p); z.appendChild(c); z.appendChild(t);
+      g.appendChild(z); ZONES[a.id] = z;
+      z.addEventListener("click", function () { scegliArea(a.id); });
+      z.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); scegliArea(a.id); } });
+    });
+  }
+  function paintMap() {
+    CUR.aree.forEach(function (a) {
+      var z = ZONES[a.id];
+      z.setAttribute("class", "z" + (a.id === S.areaId ? " sel" : "") + (S.visits[a.id] ? " vis" : "") + (areaHasProblems(a.id) ? " pr" : ""));
+      z.setAttribute("aria-pressed", String(a.id === S.areaId));
+    });
+    var sel = ZONES[S.areaId];
+    if (sel && sel.parentNode) sel.parentNode.appendChild(sel);
+  }
+  function renderQSel() {
+    $("qSel").innerHTML = QORD.map(function (k) {
+      return '<button type="button" role="tab" data-q="' + k + '" aria-selected="' + (k === CUR.id) + '">' + esc(QU[k].nome) + "</button>";
+    }).join("");
+  }
+  function setQ(id, init) {
+    CUR = QU[id] || QU.fuorigrotta;
+    if (!init || (S.areaId && QOF[S.areaId] !== CUR.id)) { S.areaId = null; draftVoce = null; draftFiles = []; }
+    S.q = CUR.id; save();
+    $("hTitle").textContent = CUR.nome;
+    $("map").setAttribute("aria-label", "Mappa delle " + CUR.aree.length + " aree di " + CUR.nome);
+    buildMap(); renderQSel(); renderArea(); renderChecklist();
+  }
+  $("qSel").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-q]"); if (b && b.getAttribute("data-q") !== CUR.id) setQ(b.getAttribute("data-q"), false);
+  });
+
+  /* ---------- Area ---------- */
+  function renderArea() {
+    paintMap();
+    var ar = areaById(S.areaId);
+    $("areaPanel").hidden = !ar;
+    if (!ar) return;
+    var idx = CUR.aree.indexOf(ar);
+    $("areaNome").textContent = (idx + 1) + ". " + ar.nome;
+    var v = S.visits[ar.id];
+    $("areaInfo").textContent = v ? "Ultima visita: " + fmtIso(v) + " (" + (daysSince(v) === 0 ? "oggi" : daysSince(v) + " giorni fa") + ")." : "Mai visitata finora.";
+    $("areaStrade").innerHTML = ar.strade.map(function (s) {
+      var x = strada(s);
+      return '<li><span>' + esc(x.label) + '</span><a class="btn sm" href="' + mapsUrl(x.via) + '" target="_blank" rel="noopener">Portami lì</a></li>';
+    }).join("");
+    $("areaMsg").hidden = true;
+  }
+  $("btnVisita").addEventListener("click", function () {
+    if (!S.areaId) return;
+    S.visits[S.areaId] = isoDay(new Date()); save();
+    renderArea();
+    $("areaMsg").hidden = false; $("areaMsg").textContent = "Area segnata come visitata oggi.";
+  });
+  var armReset = false;
+  $("btnReset").addEventListener("click", function () {
+    var b = $("btnReset");
+    if (!armReset) { armReset = true; b.textContent = "Conferma azzeramento"; setTimeout(function () { armReset = false; b.textContent = "Azzera checklist"; }, 3000); return; }
+    armReset = false; b.textContent = "Azzera checklist";
+    S.checks[S.areaId] = {}; draftVoce = null; draftFiles = [];
+    save(); renderChecklist();
+  });
+
+  function chipsHtml() {
+    var ar = areaById(S.areaId);
+    return '<div class="chips"><span class="label">Tocca una strada</span>' + ar.strade.map(function (s) {
+      var x = strada(s); return '<button type="button" class="chip" data-via="' + esc(x.via) + '">' + esc(x.label) + "</button>";
+    }).join("") + "</div>";
+  }
+
+  /* ---------- Checklist ---------- */
+  function rowHtml(via) {
+    return '<div class="three lr"><input type="text" data-via placeholder="Via (es. Via Leopardi)" autocomplete="off" value="' + esc(via) + '">' +
+      '<input type="text" data-civ placeholder="Civico" autocomplete="off">' +
+      '<button type="button" class="btn sm" data-act="delrow" aria-label="Togli questa strada">×</button></div>';
+  }
+  function addRow(form, via) {
+    var box = form.querySelector(".luoghi");
+    var tmp = document.createElement("div");
+    tmp.innerHTML = rowHtml(via || "");
+    var row = tmp.firstChild;
+    box.appendChild(row);
+    return row;
+  }
+  function locLabel(p) {
+    var L = p.luoghi && p.luoghi.length ? p.luoghi : [{ via: p.via, civico: p.civico }];
+    return L[0].via + ", " + L[0].civico + (L.length > 1 ? " +" + (L.length - 1) + (L.length === 2 ? " via" : " vie") : "");
+  }
+  function renderChecklist() {
+    if (!S.areaId) return;
+    var ck = checksOf(S.areaId);
+    var total = 0, done = 0;
+    var html = MACRO.map(function (m) {
+      var rows = m.voci.map(function (v) {
+        total++;
+        var st = ck[v.id];
+        if (st) done++;
+        var n = S.problems.filter(function (p) { return p.voceId === v.id && p.areaId === S.areaId; }).length;
+        var form = "";
+        if (draftVoce === v.id) {
+          form = '<form class="pform" data-voce="' + v.id + '" novalidate>' + chipsHtml() +
+            '<div class="label">Strade e civici</div><div class="luoghi" id="luoghi-' + v.id + '">' + rowHtml("") + "</div>" +
+            '<button type="button" class="btn sm" data-act="addrow">+ Aggiungi un\'altra strada</button>' +
+            '<div class="grav" role="radiogroup" aria-label="Gravità">' +
+            ["lieve", "media", "urgente"].map(function (g) {
+              return '<label class="g-' + g + (g === "media" ? " on" : "") + '"><input type="radio" name="grav" value="' + g + '"' + (g === "media" ? " checked" : "") + ">" + g.charAt(0).toUpperCase() + g.slice(1) + "</label>";
+            }).join("") + "</div>" +
+            '<label class="f">Nota<textarea name="nota" placeholder="Nota facoltativa: cosa hai visto, da quanto tempo, se è un pericolo"></textarea></label>' +
+            '<div class="f"><span class="label">Foto</span><div class="row">' +
+            '<label class="btn sm filebtn">Scegli dalla galleria<input class="fileinp" type="file" name="foto" accept="image/*" multiple></label>' +
+            '<label class="btn sm filebtn">Scatta foto<input class="fileinp" type="file" name="scatta" accept="image/*" capture="environment"></label></div>' +
+            '<div class="meta" data-prevtxt>Nessuna foto aggiunta</div><div class="thumbs" data-prev></div></div>' +
+            '<div class="err" data-err hidden></div>' +
+            '<div class="row"><button class="btn primary" type="submit">Salva problema</button><button class="btn" type="button" data-act="cancel">Annulla</button></div></form>';
+        }
+        return '<div class="voce"><div class="voce-head"><div class="voce-name">' + esc(v.nome) +
+          (n ? ' <span class="saved">· ' + n + " segnalat" + (n === 1 ? "o" : "i") + "</span>" : "") + "</div>" +
+          '<div class="seg" role="group" aria-label="' + esc(v.nome) + '">' +
+          '<button type="button" data-act="ok" data-voce="' + v.id + '" class="' + (st === "ok" ? "on-ok" : "") + '" aria-pressed="' + (st === "ok") + '">OK</button>' +
+          '<button type="button" data-act="prob" data-voce="' + v.id + '" class="' + (st === "problem" || draftVoce === v.id ? "on-pr" : "") + '" aria-pressed="' + (st === "problem") + '">Problema</button></div></div>' + form + "</div>";
+      }).join("");
+      return '<section class="card macro"><h2>' + esc(m.nome) + "</h2>" + rows + "</section>";
+    }).join("");
+    $("checklist").innerHTML = html;
+    $("progress").textContent = done + " di " + total + " voci controllate";
+  }
+
+  $("checklist").addEventListener("click", function (e) {
+    var c = e.target.closest("button[data-via]");
+    if (c) {
+      var fm = c.closest("form"), via = c.getAttribute("data-via"), target = null;
+      Array.prototype.forEach.call(fm.querySelectorAll(".lr"), function (r) { if (!target && !r.querySelector("[data-via]").value.trim()) target = r; });
+      if (!target) target = addRow(fm, "");
+      target.querySelector("[data-via]").value = via;
+      target.querySelector("[data-civ]").focus();
+      return;
+    }
+    var b = e.target.closest("button[data-act]"); if (!b) return;
+    var act = b.getAttribute("data-act"), v = b.getAttribute("data-voce");
+    if (act === "addrow") { var f2 = b.closest("form"); addRow(f2, "").querySelector("[data-via]").focus(); return; }
+    if (act === "delrow") {
+      var row = b.closest(".lr"), box = row.parentNode;
+      if (box.querySelectorAll(".lr").length > 1) box.removeChild(row);
+      else { row.querySelector("[data-via]").value = ""; row.querySelector("[data-civ]").value = ""; }
+      return;
+    }
+    if (act === "ok") { checksOf(S.areaId)[v] = "ok"; if (draftVoce === v) { draftVoce = null; draftFiles = []; } save(); renderChecklist(); }
+    else if (act === "prob") { draftVoce = v; draftFiles = []; renderChecklist(); var f = document.querySelector("#luoghi-" + v + " [data-via]"); if (f) f.focus(); }
+    else if (act === "cancel") { draftVoce = null; draftFiles = []; renderChecklist(); }
+  });
+  $("checklist").addEventListener("change", function (e) {
+    if (e.target.name === "foto" || e.target.name === "scatta") {
+      var add = Array.prototype.slice.call(e.target.files || []);
+      draftFiles = draftFiles.concat(add);
+      try { e.target.value = ""; } catch (x) {}
+      var fm2 = e.target.closest("form"), pv = fm2.querySelector("[data-prev]"), pt = fm2.querySelector("[data-prevtxt]");
+      pv.innerHTML = "";
+      draftFiles.forEach(function (f) {
+        try { var im = document.createElement("img"); im.src = URL.createObjectURL(f); im.alt = "Foto scelta"; pv.appendChild(im); } catch (x) {}
+      });
+      pt.textContent = draftFiles.length ? draftFiles.length + (draftFiles.length === 1 ? " foto aggiunta" : " foto aggiunte") : "Nessuna foto aggiunta";
+    }
+    if (e.target.name === "grav") { Array.prototype.forEach.call(e.target.form.querySelectorAll(".grav label"), function (l) { l.classList.toggle("on", l.contains(e.target)); }); }
+  });
+  $("checklist").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = e.target, v = f.getAttribute("data-voce");
+    var nota = f.nota.value.trim();
+    var luoghi = [];
+    Array.prototype.forEach.call(f.querySelectorAll(".lr"), function (r) {
+      var vv = r.querySelector("[data-via]").value.trim(), cc = r.querySelector("[data-civ]").value.trim();
+      if (vv) luoghi.push({ via: vv, civico: cc || "s.n.c." });
+    });
+    var err = f.querySelector("[data-err]");
+    if (!luoghi.length) {
+      err.hidden = false; err.textContent = "Manca la via: scrivila o toccala qui sopra, poi salva.";
+      try { err.scrollIntoView({ block: "center" }); } catch (x) {}
+      return;
+    }
+    var grav = f.grav.value || "media";
+    var id = "p" + (++S.seq) + "-" + Date.now();
+    S.problems.push({ id: id, voceId: v, areaId: S.areaId, via: luoghi[0].via, civico: luoghi[0].civico, luoghi: luoghi, grav: grav, nota: nota, photos: draftFiles.length, date: isoDay(new Date()), sent: false });
+    PHOTOS[id] = draftFiles.map(function (file) { try { return URL.createObjectURL(file); } catch (x) { return null; } }).filter(Boolean);
+    FILES[id] = draftFiles.slice(); dbPut(id, FILES[id]);
+    checksOf(S.areaId)[v] = "problem";
+    draftVoce = null; draftFiles = [];
+    save(); renderChecklist(); renderProblems(); paintMap();
+  });
+
+  /* ---------- PEC ---------- */
+  function notaBreve(n) {
+    var s = n.replace(/\s+/g, " ").split(/[.!?]/)[0].trim();
+    if (s.length > 60) s = s.slice(0, 57).replace(/\s+\S*$/, "") + "…";
+    return s;
+  }
+  function buildPec(p) {
+    var qn = qOfArea(p.areaId).luogo, v = VOCI[p.voceId], d = DEST[p.voceId] || { a: [P.mun10], cc: [], asia: false };
+    var cc = d.cc.concat([P.mun10, P.protocollo]);
+    if (d.asia && ASIA_PEC) cc.push(ASIA_PEC);
+    if (p.grav === "urgente") cc.push(P.polizia);
+    var seen = {}, to = d.a.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
+    cc = cc.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
+    var L = p.luoghi && p.luoghi.length ? p.luoghi : [{ via: p.via, civico: p.civico }];
+    var nb = notaBreve(p.nota || "");
+    var oggetto = "Segnalazione – " + v.tipo + (nb ? ": " + nb : "") + " – " + L[0].via + ", " + L[0].civico + (L.length > 1 ? " e altre " + (L.length - 1) + (L.length === 2 ? " via" : " vie") : "");
+    var luogoTxt = L.length === 1 ? "Luogo: " + L[0].via + ", " + L[0].civico + " (" + qn + ", Napoli)" :
+      "Luoghi (" + qn + ", Napoli):\n" + L.map(function (x) { return "- " + x.via + ", " + x.civico; }).join("\n");
+    var g = p.grav.charAt(0).toUpperCase() + p.grav.slice(1);
+    var corpo = INTRO.replace("{Q}", qn) + "\n\n" +
+      "Tipo di problema: " + v.tipo + "\n" +
+      luogoTxt + "\n" +
+      "Urgenza: " + g + "\n" +
+      "Data: " + fmtIso(p.date) + "\n" +
+      "Note: " + (p.nota || "nessuna nota aggiuntiva") + "\n" +
+      "Foto allegate: " + p.photos + "\n\n" +
+      "Cordiali saluti\nFuorigrotta in Movimento";
+    return { to: to.join("; "), cc: cc.join("; "), oggetto: oggetto, corpo: corpo };
+  }
+
+  function renderProblems() {
+    var ps = S.problems.slice().reverse();
+    $("probCount").textContent = ps.length ? "(" + ps.length + ")" : "";
+    if (!ps.length) {
+      $("probList").innerHTML = '<div class="card empty">Nessun problema segnalato. Quando segni una voce come Problema nella checklist, qui compare la sua PEC pronta da aprire.</div>';
+      return;
+    }
+    var openIds = {};
+    Array.prototype.forEach.call(document.querySelectorAll("details.prob[open]"), function (d) { openIds[d.getAttribute("data-id")] = true; });
+    $("probList").innerHTML = ps.map(function (p) {
+      var v = VOCI[p.voceId], pec = buildPec(p), ar = areaById(p.areaId);
+      var thumbs = (PHOTOS[p.id] || []).map(function (u) { return '<img src="' + u + '" alt="Foto del problema">'; }).join("");
+      return '<details class="prob" data-id="' + p.id + '"' + (openIds[p.id] ? " open" : "") + "><summary>" +
+        '<div class="prob-title">' + esc(v.tipo) + ' <span class="pill ' + p.grav + '">' + p.grav + "</span>" + (p.sent ? ' <span class="sent">Inviata</span>' : "") + "</div>" +
+        '<div class="meta">' + esc(locLabel(p)) + (ar ? " · " + esc(areaFull(ar)) : "") + " · " + fmtIso(p.date) + " · " + p.photos + " foto</div></summary>" +
+        '<div class="prob-body">' +
+        field(p.id, "to", "A", pec.to, false) + field(p.id, "cc", "Cc", pec.cc, false) +
+        
+        field(p.id, "ogg", "Oggetto", pec.oggetto, false) + field(p.id, "body", "Testo", pec.corpo, true) +
+        (p.photos ? '<div class="note">' + p.photos + " foto: con «Invia con foto allegate» scegli la tua app di posta e le foto sono già allegate. Gli indirizzi sono copiati: incollali nel campo «A».</div>" : "") +
+        (thumbs ? '<div class="thumbs">' + thumbs + "</div>" : "") +
+        '<div class="row">' + (p.photos ? '<button class="btn primary sm" data-pact="share" data-id="' + p.id + '">Invia con foto allegate</button>' : "") + '<button class="btn ' + (p.photos ? "" : "primary ") + 'sm" data-pact="mail" data-id="' + p.id + '">Apri nella mail</button>' +
+        
+        '<button class="btn sm" data-pact="all" data-id="' + p.id + '">Copia tutto</button>' +
+        '<button class="btn sm" data-pact="sent" data-id="' + p.id + '">' + "Segna come inviata" + "</button>" +
+        '<button class="btn sm danger" data-pact="del" data-id="' + p.id + '">Elimina</button></div>' +
+        "</div></details>";
+    }).join("");
+  }
+  function field(id, k, label, val, area) {
+    var elId = "f-" + id + "-" + k;
+    var editable = (k === "to" || k === "cc");
+    var inp = area ? '<textarea readonly rows="14" id="' + elId + '">' + esc(val) + "</textarea>" : '<input type="text"' + (editable ? "" : " readonly") + ' id="' + elId + '" value="' + esc(val) + '">';
+    return '<div class="field"><div class="fh"><span class="label">' + label + '</span><button class="btn sm" data-pact="copy" data-target="' + elId + '">Copia</button></div>' + inp + "</div>";
+  }
+  function flash(btn, txt) { var o = btn.getAttribute("data-label") || btn.textContent; btn.setAttribute("data-label", o); btn.textContent = txt; setTimeout(function () { btn.textContent = btn.getAttribute("data-label"); }, 1400); }
+  function copy(text, srcEl, btn) {
+    function fallback() { if (srcEl) { srcEl.focus(); srcEl.select(); } flash(btn, "Selezionato: copia a mano"); }
+    try { navigator.clipboard.writeText(text).then(function () { flash(btn, "Copiato"); }, fallback); } catch (e) { fallback(); }
+  }
+  $("probList").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-pact]"); if (!b) return;
+    var act = b.getAttribute("data-pact"), id = b.getAttribute("data-id");
+    if (act === "copy") { var el = $(b.getAttribute("data-target")); copy(el.value, el, b); }
+    else if (act === "all") {
+      var p = S.problems.filter(function (x) { return x.id === id; })[0], pec = buildPec(p);
+      var eTo = $("f-" + id + "-to"), eCc = $("f-" + id + "-cc");
+      copy("A: " + (eTo ? eTo.value : pec.to) + "\nCc: " + (eCc ? eCc.value : pec.cc) + "\nOggetto: " + pec.oggetto + "\n\n" + pec.corpo, null, b);
+    }
+    else if (act === "share") {
+      var xp = S.problems.filter(function (x) { return x.id === id; })[0], xs = buildPec(xp), xf = FILES[id] || [];
+      var xT = $("f-" + id + "-to"), xC = $("f-" + id + "-cc");
+      var xm = splitAddr(xT ? xT.value : xs.to).concat(splitAddr(xC ? xC.value : xs.cc)).map(emailOf).filter(Boolean);
+      var xpr = emailOf(P.protocollo); if (xpr) xm.unshift(xpr);
+      if (EMAIL_VOCE[xp.voceId]) xm.push(EMAIL_VOCE[xp.voceId]);
+      xm = xm.filter(function (x, k) { return xm.indexOf(x) === k; });
+      if (!xf.length) { flash(b, "Foto non trovate: usa «Apri nella mail»"); return; }
+      var xfiles = xf.map(function (f, i) { return new File([f], "foto-" + (i + 1) + (/\.[a-z0-9]+$/i.test(f.name) ? f.name.slice(f.name.lastIndexOf(".")) : ".jpg"), { type: f.type || "image/jpeg" }); });
+      if (!(navigator.canShare && navigator.canShare({ files: xfiles }))) { flash(b, "Telefono non supportato: usa «Apri nella mail»"); return; }
+      try { if (xm.length) navigator.clipboard.writeText(xm.join(", ")); } catch (x) {}
+      navigator.share({ files: xfiles, title: xs.oggetto, text: xs.corpo }).then(function () { flash(b, "Fatto"); }, function (err) { if (!err || err.name !== "AbortError") flash(b, "Condivisione non riuscita"); });
+    }
+    else if (act === "mail") {
+      var mp = S.problems.filter(function (x) { return x.id === id; })[0], ms = buildPec(mp);
+      var mT = $("f-" + id + "-to"), mC = $("f-" + id + "-cc");
+      var proto = emailOf(P.protocollo);
+      var all = splitAddr(mT ? mT.value : ms.to).concat(splitAddr(mC ? mC.value : ms.cc)).map(emailOf).filter(Boolean);
+      if (EMAIL_VOCE[mp.voceId]) all.push(EMAIL_VOCE[mp.voceId]);
+      var toE = proto ? [proto] : [], ccE = all.filter(function (x, k) { return x !== proto && all.indexOf(x) === k; });
+      if (!toE.length && ccE.length) { toE = ccE; ccE = []; }
+      if (!toE.length) {
+        flash(b, "Manca l'email ordinaria dell'ufficio");
+        var det = document.querySelector("#viewProb > details.prob"); if (det) { det.open = true; try { det.scrollIntoView({ block: "start" }); } catch (x) {} }
+        return;
+      }
+      window.location.href = "mailto:" + toE.join(",") + "?subject=" + encodeURIComponent(ms.oggetto) + (ccE.length ? "&cc=" + encodeURIComponent(ccE.join(",")) : "") + "&body=" + encodeURIComponent(ms.corpo);
+    }
+    else if (act === "sent") {
+      if (b.getAttribute("data-armed") !== "1") { b.setAttribute("data-armed", "1"); b.textContent = "Conferma: inviata"; setTimeout(function () { b.removeAttribute("data-armed"); b.textContent = "Segna come inviata"; }, 3000); return; }
+      var sp = S.problems.filter(function (x) { return x.id === id; })[0]; if (!sp) return;
+      var spec = buildPec(sp), sT = $("f-" + id + "-to"), sC = $("f-" + id + "-cc"), ar0 = areaById(sp.areaId);
+      S.history.push({ id: "h" + Date.now(), pid: id, ts: Date.now(), tipo: VOCI[sp.voceId].tipo, luogo: locLabel(sp), area: ar0 ? areaFull(ar0) : "", grav: sp.grav, foto: sp.photos, voce: sp.voceId,
+        to: sT ? sT.value : spec.to, cc: sC ? sC.value : spec.cc, oggetto: spec.oggetto, corpo: spec.corpo });
+      S.problems = S.problems.filter(function (x) { return x.id !== id; }); delete PHOTOS[id]; delete FILES[id]; dbDel(id);
+      save(); renderProblems(); renderStorico(); renderChecklist(); paintMap();
+    }
+    else if (act === "del") {
+      if (b.getAttribute("data-armed") !== "1") { b.setAttribute("data-armed", "1"); b.textContent = "Conferma eliminazione"; return; }
+      S.problems = S.problems.filter(function (x) { return x.id !== id; }); delete PHOTOS[id]; delete FILES[id]; dbDel(id); save(); renderProblems(); renderChecklist(); paintMap();
+    }
+  });
+
+  /* ---------- Email ordinarie degli uffici ---------- */
+  var UFFICI = [
+    ["mun10", "Municipalità 10"], ["mun10tec", "Municipalità 10 – attività tecniche"], ["protocollo", "Protocollo generale"],
+    ["igiene", "Igiene città"], ["polizia", "Polizia Locale"], ["strade", "Strade e sottoservizi"], ["viabilita", "Viabilità e traffico"],
+    ["trasporto", "Trasporto pubblico"], ["verde", "Verde città"], ["arredo", "Arredo e mobilità"], ["patrimonio", "Patrimonio"], ["illum", "Illuminazione pubblica"]
+  ];
+  function splitAddr(v) { return String(v || "").split(/[;,\s]+/).filter(Boolean); }
+  /* Email ordinarie trovate sul sito del Comune di Napoli (pagina Municipalità 10 e elenco uffici della trasparenza). */
+  var EMAIL_DEFAULT = {};
+  EMAIL_DEFAULT[P.mun10] = "municipalita10@comune.napoli.it";
+  EMAIL_DEFAULT[P.mun10tec] = "municipalita10.attivita.tecniche@comune.napoli.it";
+  EMAIL_DEFAULT[P.polizia] = "polizialocale.fuorigrotta@comune.napoli.it";
+  EMAIL_DEFAULT[P.protocollo] = "protocollo.generale@comune.napoli.it";
+  EMAIL_DEFAULT[ASIA_PEC] = "direzione.operativa@asianapoli.it";
+  EMAIL_DEFAULT[P.viabilita] = "viabilita.traffico@comune.napoli.it";
+  EMAIL_DEFAULT[P.verde] = "verdedellacitta@comune.napoli.it";
+  EMAIL_DEFAULT[P.trasporto] = "trasporto.pubblico@comune.napoli.it";
+  EMAIL_DEFAULT[P.igiene] = "igiene.citta@comune.napoli.it";
+  EMAIL_DEFAULT[P.arredo] = "arredo.mobilita@comune.napoli.it";
+  EMAIL_DEFAULT[P.strade] = "strade.grandiassi@comune.napoli.it";
+  EMAIL_DEFAULT[P.patrimonio] = "amministrativa.patrimonio@comune.napoli.it";
+  EMAIL_DEFAULT[P.illum] = "strade.illuminazione@comune.napoli.it";
+  /* Email in più per singola voce della checklist (illuminazione va a un ufficio a parte). */
+  var EMAIL_VOCE = { v5: "strade.illuminazione@comune.napoli.it" };
+  function emailOf(pec) { var e = S.emails && S.emails[pec]; return e || EMAIL_DEFAULT[pec] || ""; }
+  function renderEmails() {
+    var rows = UFFICI.map(function (u) { return [P[u[0]], u[1]]; }).concat([[ASIA_PEC, "ASIA"]]);
+    var done = rows.filter(function (r) { return emailOf(r[0]); }).length;
+    $("emailsInfo").textContent = done + " di " + rows.length + " indirizzi inseriti. Tocca per aprire.";
+    $("emailsBox").innerHTML = '<div class="meta">Scrivi per ogni ufficio la sua email ordinaria: «Apri nella mail» usa questi indirizzi invece delle PEC.</div>' + rows.map(function (r) {
+      return '<label class="f field"><span class="label">' + esc(r[1]) + ' · ' + esc(r[0]) + '</span><input type="text" inputmode="email" autocomplete="off" data-pec="' + esc(r[0]) + '" placeholder="email@esempio.it" value="' + esc(emailOf(r[0])) + '"></label>';
+    }).join("");
+  }
+  $("emailsBox").addEventListener("input", function (e) {
+    var pec = e.target.getAttribute("data-pec"); if (!pec) return;
+    if (!S.emails) S.emails = {};
+    S.emails[pec] = e.target.value.trim(); save();
+  });
+  $("emailsBox").addEventListener("change", function () { renderEmailsInfo(); });
+  function renderEmailsInfo() {
+    var n = 0, tot = UFFICI.length + 1; UFFICI.map(function (u) { return P[u[0]]; }).concat([ASIA_PEC]).forEach(function (k) { if (emailOf(k)) n++; });
+    $("emailsInfo").textContent = n + " di " + tot + " indirizzi inseriti. Tocca per aprire.";
+  }
+
+  /* ---------- Ingombranti ASIA ---------- */
+  function pctTxt(list) {
+    if (!list.length) return "";
+    var d = list.filter(function (h) { return h.done; }).length;
+    return Math.round(d / list.length * 100) + "% riusciti (" + d + "/" + list.length + ")";
+  }
+  function renderIng() {
+    var card = $("ingCard"); card.hidden = !S.ingOpen;
+    if (!S.ingOpen) return;
+    var ing = S.history.filter(function (h) { return h.kind === "ing"; }).sort(function (a, b) { return b.ts - a.ts; });
+    $("ingTel").textContent = numTel(NUMERI[0]);
+    $("ingPct").textContent = pctTxt(ing);
+    $("ingList").innerHTML = ing.length ? ing.map(function (h) {
+      return '<div class="voce"><div class="voce-head"><div class="voce-name"><span class="sem' + (h.done ? " ok" : "") + '" role="img" aria-label="' + (h.done ? "Ritirato" : "Ancora da ritirare") + '"></span> <strong>' + esc(h.luogo) + '</strong> (Ingombranti)' +
+        '<div class="meta">' + esc(h.cosa || "") + (h.num ? " · n. " + esc(h.num) : "") + " · " + fmtTs(h.ts) + '</div></div>' +
+        '<button class="btn sm" data-ingdone="' + h.id + '">' + (h.done ? "Riapri" : "Ritirato") + '</button></div></div>';
+    }).join("") : '<div class="meta">Nessuna segnalazione ingombranti.</div>';
+  }
+  $("ingList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ingdone]"); if (!b) return;
+    var h = S.history.filter(function (x) { return x.id === b.getAttribute("data-ingdone"); })[0]; if (!h) return;
+    h.done = !h.done; h.doneTs = h.done ? Date.now() : null; save(); renderStorico();
+  });
+  $("ingClose").addEventListener("click", function () { S.ingOpen = false; save(); renderIng(); });
+  $("ingForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = e.target, via = f.via.value.trim(), err = f.querySelector("[data-err]");
+    if (!via) { err.hidden = false; err.textContent = "Scrivi la via e il civico."; return; }
+    err.hidden = true;
+    var cosa = f.cosa.value.trim(), num = f.num.value.trim();
+    S.history.push({ id: "h" + Date.now(), kind: "ing", ts: Date.now(), tipo: "Ingombranti ASIA", luogo: via, area: "", grav: "media", foto: 0, cosa: cosa, num: num, done: false,
+      to: numTel(NUMERI[0]), cc: "", oggetto: "Ritiro ingombranti – " + via,
+      corpo: "Ritiro ingombranti ASIA\nLuogo: " + via + "\nCosa: " + (cosa || "—") + "\nNumero prenotazione: " + (num || "—") + "\nData chiamata: " + fmtTs(Date.now()) });
+    f.reset(); save(); renderStorico();
+  });
+
+  /* ---------- Storico ---------- */
+  function fmtTs(t) { var d = new Date(t); return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+  function renderStorico() {
+    renderIng();
+    var hs = S.history.slice().sort(function (a, b) { return b.ts - a.ts; });
+    $("storCount").textContent = hs.length ? "(" + hs.length + ")" : "";
+    $("btnStorCopy").hidden = !hs.length;
+    if (!hs.length) { $("storList").innerHTML = '<div class="card empty">Nessuna PEC inviata finora. Quando segni un problema come inviato, esce dai problemi e compare qui.</div>'; return; }
+    var nOk = hs.filter(function (h) { return h.done; }).length;
+    var cnt = '<div class="row meta"><span class="sem"></span> ' + (hs.length - nOk) + ' ancora aperti &nbsp; <span class="sem ok"></span> ' + nOk + ' risolti<span class="pct">' + pctTxt(hs) + '</span></div>';
+    $("storList").innerHTML = cnt + hs.map(function (h) {
+      return '<details class="prob"><summary><div class="prob-title"><span class="sem' + (h.done ? " ok" : "") + '" role="img" aria-label="' + (h.done ? "Risolto" : "Ancora aperto") + '"></span><strong>' + esc(h.luogo) + '</strong> (' + esc(h.tipo) + ')' + (h.kind === "ing" ? "" : ' <span class="pill ' + h.grav + '">' + h.grav + '</span>') + '</div>' +
+        '<div class="meta">' + fmtTs(h.ts) + (h.area ? " · " + esc(h.area) : "") + (h.kind === "ing" ? (h.num ? " · n. " + esc(h.num) : "") : " · " + h.foto + " foto") + '</div></summary>' +
+        '<div class="prob-body"><div class="field"><span class="label">Stato</span><div>' + (h.done ? "Risolto" + (h.doneTs ? " il " + fmtTs(h.doneTs) : "") : "Ancora aperto") + (h.solleciti && h.solleciti.length ? " · " + h.solleciti.length + (h.solleciti.length === 1 ? " sollecito" : " solleciti") + " (ultimo " + fmtTs(h.solleciti[h.solleciti.length - 1]) + ")" : "") + '</div></div>' +
+        '<div class="field"><span class="label">A</span><div>' + esc(h.to || "—") + '</div></div>' +
+        '<div class="field"><span class="label">Cc</span><div>' + esc(h.cc || "—") + '</div></div>' +
+        '<div class="field"><span class="label">Oggetto</span><div>' + esc(h.oggetto) + '</div></div>' +
+        '<div class="field"><span class="label">Testo</span><textarea readonly rows="10">' + esc(h.corpo) + '</textarea></div>' +
+        '<div class="row"><button class="btn primary sm" data-hact="done" data-hid="' + h.id + '">' + (h.done ? "Riapri (ancora da fare)" : "Segna come risolto") + '</button>' +
+        (h.kind === "ing" || h.done ? "" : '<button class="btn sm" data-hact="soll" data-hid="' + h.id + '">Sollecito</button>') +
+        '<button class="btn sm" data-hact="copy" data-hid="' + h.id + '">Copia testo</button>' +
+        '<button class="btn sm danger" data-hact="del" data-hid="' + h.id + '">Elimina dallo storico</button></div></div></details>';
+    }).join("");
+  }
+  $("storList").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-hact]"); if (!b) return;
+    var h = S.history.filter(function (x) { return x.id === b.getAttribute("data-hid"); })[0]; if (!h) return;
+    if (b.getAttribute("data-hact") === "done") { h.done = !h.done; h.doneTs = h.done ? Date.now() : null; save(); renderStorico(); return; }
+    if (b.getAttribute("data-hact") === "soll") {
+      var proto = emailOf(P.protocollo);
+      var all = splitAddr(h.to).concat(splitAddr(h.cc)).map(emailOf).filter(Boolean);
+      if (h.voce && EMAIL_VOCE[h.voce]) all.push(EMAIL_VOCE[h.voce]);
+      var toE = proto ? [proto] : [], ccE = all.filter(function (x, k) { return x !== proto && all.indexOf(x) === k; });
+      if (!toE.length && ccE.length) { toE = ccE; ccE = []; }
+      if (!toE.length) { flash(b, "Manca l'email ordinaria dell'ufficio"); return; }
+      var n = (h.solleciti ? h.solleciti.length : 0) + 1;
+      var ogg = "SOLLECITO" + (n > 1 ? " n. " + n : "") + " – " + h.oggetto;
+      var corpo = "Spett.le Ufficio,\n\nsi sollecita un riscontro alla segnalazione inviata il " + fmtTs(h.ts) + (h.solleciti && h.solleciti.length ? " (già sollecitata il " + fmtTs(h.solleciti[h.solleciti.length - 1]) + ")" : "") +
+        ", relativa a: " + h.tipo + " – " + h.luogo + ".\nAd oggi il problema risulta ancora non risolto. Si chiede un intervento e una risposta.\n\nCordiali saluti\nFuorigrotta in Movimento\n\n--- Segnalazione originale ---\n" + h.corpo;
+      if (!h.solleciti) h.solleciti = [];
+      h.solleciti.push(Date.now()); save(); renderStorico();
+      window.location.href = "mailto:" + toE.join(",") + "?subject=" + encodeURIComponent(ogg) + (ccE.length ? "&cc=" + encodeURIComponent(ccE.join(",")) : "") + "&body=" + encodeURIComponent(corpo);
+      return;
+    }
+    if (b.getAttribute("data-hact") === "copy") copy("A: " + h.to + "\nCc: " + h.cc + "\nOggetto: " + h.oggetto + "\n\n" + h.corpo, null, b);
+    else {
+      if (b.getAttribute("data-armed") !== "1") { b.setAttribute("data-armed", "1"); b.textContent = "Conferma eliminazione"; return; }
+      S.history = S.history.filter(function (x) { return x !== h; }); save(); renderStorico();
+    }
+  });
+  $("btnStorCopy").addEventListener("click", function () {
+    var t = S.history.slice().sort(function (a, b) { return a.ts - b.ts; }).map(function (h) {
+      return fmtTs(h.ts) + " | " + h.luogo + " (" + h.tipo + ")" + (h.area ? " | " + h.area : "") + " | " + h.grav + " | " + (h.done ? "RISOLTO" : "APERTO") + " | A: " + h.to;
+    }).join("\n");
+    copy(t, null, this);
+  });
+
+  /* ---------- Numeri utili: chiamata con un tocco ---------- */
+  function telDigits(s) { return String(s || "").replace(/[^\d+]/g, ""); }
+  /* edit = true: il numero si può cambiare dall'app. Gli altri sono numeri di emergenza fissi. */
+  var NUMERI = [
+    { id: "ing", nome: "Ingombranti · ASIA", tel: "800 16 10 10", edit: true },
+    { id: "pl", nome: "Polizia Locale", tel: "081 7957111", edit: true },
+    { id: "113", nome: "Pronto intervento · 113", tel: "113", edit: false, emerg: true },
+    { id: "118", nome: "Ambulanza · 118", tel: "118", edit: false, emerg: true }
+  ];
+  var editingNum = null;
+  function numTel(n) { return (S.tel && S.tel[n.id]) || n.tel; }
+  function renderNumeri() {
+    $("numeri").innerHTML = NUMERI.map(function (n) {
+      var t = numTel(n);
+      if (editingNum === n.id) {
+        return '<form class="numrow" data-num="' + n.id + '"><div class="numtxt"><div class="numlbl">' + esc(n.nome) + '</div>' +
+          '<input type="text" inputmode="tel" autocomplete="off" value="' + esc(t) + '" aria-label="Numero di ' + esc(n.nome) + '"></div>' +
+          '<div class="numbtns"><button class="btn primary" type="submit" style="flex:1">Salva</button></div></form>';
+      }
+      return '<div class="numrow"><div class="numtxt"><div class="numlbl">' + esc(n.nome) + '</div><div class="numval">' + esc(t) + '</div></div>' +
+        '<div class="numbtns"><a class="btn ' + (n.emerg ? "emerg" : "primary") + '" data-call="' + n.id + '" href="tel:' + telDigits(t) + '">Chiama</a>' +
+        (n.id === "ing" ? '<button class="btn" type="button" data-ingopen="1">Scheda</button>' : "") +
+        (n.edit ? '<button class="btn" type="button" data-numedit="' + n.id + '" aria-label="Cambia numero di ' + esc(n.nome) + '">Cambia</button>' : "") + '</div></div>';
+    }).join("");
+  }
+  $("numeri").addEventListener("click", function (e) {
+    var c = e.target.closest("[data-call]");
+    if (c && c.getAttribute("data-call") === "ing") { S.ingOpen = true; save(); renderIng(); return; }
+    if (e.target.closest("[data-ingopen]")) { S.ingOpen = true; save(); renderIng(); try { $("ingCard").scrollIntoView({ block: "start" }); } catch (x) {} return; }
+    var b = e.target.closest("[data-numedit]"); if (!b) return;
+    editingNum = b.getAttribute("data-numedit"); renderNumeri();
+    var i = $("numeri").querySelector("input"); if (i) i.focus();
+  });
+  $("numeri").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = e.target, id = f.getAttribute("data-num"), v = f.querySelector("input").value.trim();
+    if (telDigits(v).length < 3) return;
+    if (!S.tel) S.tel = {};
+    S.tel[id] = v; editingNum = null; save(); renderNumeri();
+  });
+
+  /* ---------- Segnala da foto ---------- */
+  var qrFiles = [], qrCoords = null, qrClf = null, qrKeyName = "qr-apikey";
+  var QR_LABELS = [
+    ["v1", "an overflowing garbage bin and trash bags on a city street"],
+    ["v2", "an illegal dump with bulky waste, rubble and abandoned furniture"],
+    ["v3", "graffiti and vandalism on a wall"],
+    ["v4", "a dirty street with litter, leaves and weeds on the sidewalk"],
+    ["v5", "a broken or switched-off street light"],
+    ["v6", "a damaged road sign or a faulty traffic light"],
+    ["v7", "a pothole or cracked asphalt on a road"],
+    ["v8", "a broken sidewalk, a missing curb ramp or an obstacle for wheelchairs"],
+    ["v9", "a bus stop shelter in poor condition"],
+    ["v10", "a fallen tree or dangerous tree branches"],
+    ["v11", "a neglected flowerbed full of weeds"],
+    ["v12", "a broken park bench or damaged playground equipment"],
+    ["v13", "a damaged facade of a public building"]
+  ];
+  function qrSet(t) { $("qrInfo").textContent = t; }
+
+  function tiffGps(v, b) {
+    var le = v.getUint16(b) === 0x4949;
+    function u16(p) { return v.getUint16(b + p, le); }
+    function u32(p) { return v.getUint32(b + p, le); }
+    var ifd = u32(4), n = u16(ifd), gps = null, i, e;
+    for (i = 0; i < n; i++) { e = ifd + 2 + i * 12; if (u16(e) === 0x8825) gps = u32(e + 8); }
+    if (gps == null) return null;
+    n = u16(gps); var t = {};
+    for (i = 0; i < n; i++) { e = gps + 2 + i * 12; t[u16(e)] = e; }
+    if (!t[2] || !t[4]) return null;
+    function rat(p) { var o = u32(p + 8), s2 = 0; for (var k = 0; k < 3; k++) s2 += u32(o + k * 8) / (u32(o + k * 8 + 4) || 1) / Math.pow(60, k); return s2; }
+    var lat = rat(t[2]), lon = rat(t[4]);
+    if (String.fromCharCode(v.getUint8(b + t[1] + 8)) === "S") lat = -lat;
+    if (String.fromCharCode(v.getUint8(b + t[3] + 8)) === "W") lon = -lon;
+    return [lat, lon];
+  }
+  function exifGps(buf) {
+    try {
+      var v = new DataView(buf); if (v.getUint16(0) !== 0xFFD8) return null;
+      var o = 2;
+      while (o < v.byteLength - 4) {
+        var m = v.getUint16(o), len = v.getUint16(o + 2);
+        if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return tiffGps(v, o + 10);
+        if ((m & 0xFF00) !== 0xFF00) break;
+        o += 2 + len;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function heicGps(buf) {
+    try {
+      var u = new Uint8Array(buf), v = new DataView(buf), lim = Math.min(u.length - 12, 4000000);
+      for (var i = 0; i < lim; i++) {
+        if (u[i] === 0x45 && u[i + 1] === 0x78 && u[i + 2] === 0x69 && u[i + 3] === 0x66 && u[i + 4] === 0 && u[i + 5] === 0) {
+          var t = i + 6;
+          if ((u[t] === 0x4D && u[t + 1] === 0x4D) || (u[t] === 0x49 && u[t + 1] === 0x49)) { var g = tiffGps(v, t); if (g) return g; }
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function qrLoadScript(src) {
+    return new Promise(function (ok, ko) {
+      var sc = document.createElement("script"); sc.src = src; sc.onload = ok;
+      sc.onerror = function () { ko(new Error("convertitore HEIC non caricato (serve internet)")); };
+      document.head.appendChild(sc);
+    });
+  }
+  async function qrNormalize(file) {
+    var heic = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+    if (!heic) return file;
+    if (!window.heic2any) await qrLoadScript("https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js");
+    var out = await window.heic2any({ blob: file, toType: "image/jpeg", quality: 0.85 });
+    var blob = Array.isArray(out) ? out[0] : out;
+    return new File([blob], file.name.replace(/\.hei[cf]$/i, "") + ".jpg", { type: "image/jpeg" });
+  }
+  function qrSmall(file) {
+    return new Promise(function (ok, ko) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.85));
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); ko(new Error("immagine non leggibile")); };
+      im.src = u;
+    });
+  }
+
+  function qrFill() {
+    var cur = $("qrArea").value || S.areaId || (CUR.aree[0] && CUR.aree[0].id);
+    $("qrArea").innerHTML = QORD.map(function (k) {
+      return '<optgroup label="' + esc(QU[k].nome) + '">' + QU[k].aree.map(function (a) {
+        return '<option value="' + a.id + '">' + esc(a.nome) + "</option>";
+      }).join("") + "</optgroup>";
+    }).join("");
+    if (S.areaId && !qrFiles.length && !$("qrVia").value) cur = S.areaId;
+    if (cur && areaById(cur)) $("qrArea").value = cur;
+    if (!$("qrVoce").options.length) {
+      var cv = $("qrVoce").value;
+      $("qrVoce").innerHTML = MACRO.map(function (m) {
+        return '<optgroup label="' + esc(m.nome) + '">' + m.voci.map(function (v) { return '<option value="' + v.id + '">' + esc(v.nome) + "</option>"; }).join("") + "</optgroup>";
+      }).join("");
+      if (cv) $("qrVoce").value = cv;
+    }
+    try { $("qrKey").value = localStorage.getItem(qrKeyName) || ""; } catch (e) {}
+  }
+  $("qrKey").addEventListener("change", function () { try { localStorage.setItem(qrKeyName, $("qrKey").value.trim()); } catch (e) {} });
+
+  function qrThumbs() {
+    $("qrThumbs").innerHTML = "";
+    qrFiles.forEach(function (f) { try { var im = document.createElement("img"); im.src = URL.createObjectURL(f); im.alt = "Foto scelta"; $("qrThumbs").appendChild(im); } catch (x) {} });
+  }
+  /* Dalla via trovata col GPS/foto, trova l'area corrispondente */
+  function qrNorm(t) {
+    return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, " ")
+      .replace(/[^a-z0-9 ]+/g, " ").replace(/\b(e|di|del|della|dello|dei|degli|delle|d|a|al|alla|agli|accessi|traverse|traversa|tratto|restante|primo|nord|sud|i|ii)\b/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function qrAreaDaVia(road, a) {
+    var r = qrNorm(road); if (!r) return null;
+    var zona = qrNorm([a.suburb, a.neighbourhood, a.city_district, a.quarter].join(" "));
+    var hits = [];
+    QORD.forEach(function (k) {
+      QU[k].aree.forEach(function (ar) {
+        var ok = ar.strade.some(function (st) {
+          var n = qrNorm(st.indexOf("|") >= 0 ? st.split("|")[1] : st);
+          return n && (n === r || (n.length > 8 && r.indexOf(n) >= 0) || (r.length > 8 && n.indexOf(r) >= 0));
+        });
+        if (ok) hits.push({ ar: ar, q: QU[k] });
+      });
+    });
+    if (!hits.length) return null;
+    var best = hits.filter(function (h) { return zona && zona.indexOf(qrNorm(h.q.nome)) >= 0; })[0] || hits[0];
+    return { ar: best.ar, q: best.q, dubbio: hits.length > 1 };
+  }
+  // Se Nominatim non da' il civico, cerca l'indirizzo piu' vicino (entro 40 m) su OpenStreetMap via Overpass
+  async function qrCivicoVicino(lat, lon, road) {
+    try {
+      var q = '[out:json][timeout:10];nwr(around:40,' + lat + ',' + lon + ')["addr:housenumber"];out center tags 30;';
+      var r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+      var els = (await r.json()).elements || [], best = null, bd = 1e9;
+      els.forEach(function (e) {
+        var t = e.tags || {}, c = e.center || e; if (c.lat == null) return;
+        if (road && t["addr:street"] && t["addr:street"].toLowerCase() !== road.toLowerCase()) return;
+        var d = Math.hypot((c.lat - lat) * 111000, (c.lon - lon) * 111000 * Math.cos(lat * Math.PI / 180));
+        if (d < bd) { bd = d; best = t["addr:housenumber"]; }
+      });
+      return best || "";
+    } catch (e) { return ""; }
+  }
+  async function qrPos(lat, lon, fonte, acc) {
+    qrCoords = { lat: lat, lon: lon };
+    var base = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " (" + fonte + (acc ? ", ±" + Math.round(acc) + " m" : "") + ")";
+    $("qrPos").textContent = base;
+    try {
+      var r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=it&lat=" + lat + "&lon=" + lon);
+      var j = await r.json(), a = j.address || {};
+      var road = a.road || a.pedestrian || a.footway || a.path || "";
+      if (road && (fonte === "GPS" || !$("qrVia").value.trim())) $("qrVia").value = road;
+      if (a.house_number && (fonte === "GPS" || !$("qrCiv").value.trim())) $("qrCiv").value = a.house_number;
+      var civ = a.house_number || "";
+      if (!civ) civ = await qrCivicoVicino(lat, lon, road);
+      if (civ && (fonte === "GPS" || !$("qrCiv").value.trim())) $("qrCiv").value = civ;
+      var trovata = road ? qrAreaDaVia(road, a) : null;
+      if (trovata) $("qrArea").value = trovata.ar.id;
+      $("qrPos").textContent = base + (road ? " · " + road + (civ ? " " + civ : " · civico non trovato, scrivilo") : " · via non trovata, scrivila.") +
+        (trovata ? " · Area: " + trovata.q.nome + " – " + trovata.ar.nome + (trovata.dubbio ? " (controlla: la via è in più aree)" : "") : (road ? " · area non riconosciuta, sceglila." : ""));
+    } catch (e) { $("qrPos").textContent = base + " · indirizzo non trovato, scrivi la via."; }
+  }
+
+  async function qrLocal(file) {
+    qrSet("⏳ Carico il modello (solo la prima volta, può richiedere un minuto)...");
+    if (!qrClf) qrClf = import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3").then(function (m) { return m.pipeline("zero-shot-image-classification", "Xenova/clip-vit-base-patch32"); });
+    var clf;
+    try { clf = await qrClf; } catch (e) { qrClf = null; throw e; }
+    qrSet("🔍 Analizzo la foto...");
+    var url = await qrSmall(file);
+    var out = await clf(url, QR_LABELS.map(function (x) { return x[1]; }), { hypothesis_template: "{}" });
+    var top = out[0], hit = QR_LABELS.filter(function (x) { return x[1] === top.label; })[0];
+    return { voce: hit ? hit[0] : null, pct: Math.round(top.score * 100), desc: "" };
+  }
+  async function qrClaude(file, key) {
+    qrSet("🔍 Analizzo la foto...");
+    var url = await qrSmall(file), data = url.split(",")[1];
+    var lista = QR_LABELS.map(function (x) { return x[0] + " = " + VOCI[x[0]].nome; }).join("\n");
+    var r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 200, messages: [{ role: "user", content: [
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: data } },
+        { type: "text", text: "Questa foto mostra un problema urbano a Napoli. Rispondi SOLO con l'id di una di queste voci, poi '|' e una descrizione oggettiva di una riga (cosa si vede, senza supposizioni):\n" + lista }
+      ] }] })
+    });
+    var j = await r.json();
+    if (j.error) throw new Error(j.error.message);
+    var parts = j.content[0].text.split("|"), id = parts[0].trim().toLowerCase();
+    return { voce: VOCI[id] ? id : null, pct: null, desc: parts.slice(1).join("|").trim() };
+  }
+  async function qrRun() {
+    if (!qrFiles.length) { qrSet("Aggiungi prima una foto."); return; }
+    var key = ""; try { key = localStorage.getItem(qrKeyName) || ""; } catch (e) {}
+    $("qrAI").disabled = true;
+    try {
+      var res = key ? await qrClaude(qrFiles[0], key) : await qrLocal(qrFiles[0]);
+      if (res.voce) {
+        $("qrVoce").value = res.voce;
+        if (res.desc && !$("qrNota").value.trim()) $("qrNota").value = res.desc;
+        var nome = VOCI[res.voce].nome;
+        if (res.pct != null && res.pct < 35) qrSet("❓ Non sono sicuro, forse: " + nome + " (" + res.pct + "%). Controlla e correggi.");
+        else qrSet("✅ " + (res.pct != null ? "Probabile: " : "Riconosciuto: ") + nome + (res.pct != null ? " (" + res.pct + "%)" : "") + ". Controlla e correggi se serve.");
+      } else qrSet("Non sono riuscito a riconoscere il problema: scegli il tipo a mano.");
+    } catch (e) { qrSet("Non riesco a riconoscere la foto: " + e.message + ". Scegli il tipo a mano."); }
+    $("qrAI").disabled = false;
+  }
+  async function qrAdd(list) {
+    list = Array.prototype.slice.call(list || []); if (!list.length) return;
+    qrSet("⏳ Preparo le foto...");
+    var primo = !qrFiles.length, gps = null;
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i];
+      if (!gps) { try { var buf = await f.arrayBuffer(); gps = exifGps(buf) || heicGps(buf); } catch (e) {} }
+      try { qrFiles.push(await qrNormalize(f)); } catch (e) { qrSet("Foto non convertibile: " + e.message); return; }
+    }
+    qrThumbs();
+    if (gps && isFinite(gps[0]) && isFinite(gps[1])) qrPos(gps[0], gps[1], "dalla foto");
+    else if (!qrCoords) $("qrPos").textContent = "La foto non contiene la posizione. Usa il GPS o scrivi la via.";
+    if (primo) qrRun(); else qrSet(qrFiles.length + " foto aggiunte.");
+  }
+  $("qrFoto").addEventListener("change", function (e) { var l = e.target.files; qrAdd(l).then(function () { try { e.target.value = ""; } catch (x) {} }); });
+  var qrUltimoScatto = [];
+  $("qrScatta").addEventListener("change", function (e) {
+    qrUltimoScatto = Array.prototype.slice.call(e.target.files || []);
+    $("qrSalva").hidden = !qrUltimoScatto.length; $("qrSalva").textContent = "💾 Salva la foto nel telefono";
+    var l = e.target.files; qrAdd(l).then(function () { try { e.target.value = ""; } catch (x) {} });
+  });
+  $("qrSalva").addEventListener("click", async function () {
+    var b = this, files = qrUltimoScatto.map(function (f, i) {
+      var d = new Date(), nome = "segnalazione-" + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "-" + pad2(d.getHours()) + pad2(d.getMinutes()) + (i ? "-" + (i + 1) : "") + (/\.[a-z0-9]+$/i.test(f.name) ? f.name.slice(f.name.lastIndexOf(".")) : ".jpg");
+      return new File([f], nome, { type: f.type || "image/jpeg" });
+    });
+    if (!files.length) return;
+    try {
+      if (navigator.canShare && navigator.canShare({ files: files })) { await navigator.share({ files: files }); flash(b, "Fatto"); return; }
+    } catch (err) { if (err && err.name === "AbortError") return; }
+    files.forEach(function (f) { var a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
+    flash(b, "Salvata (guarda in Download)");
+  });
+  $("qrClear").addEventListener("click", function () { qrFiles = []; qrUltimoScatto = []; $("qrSalva").hidden = true; qrThumbs(); qrSet("Nessuna foto aggiunta."); });
+  $("qrAI").addEventListener("click", qrRun);
+  $("qrGps").addEventListener("click", function () {
+    if (!navigator.geolocation) { $("qrPos").textContent = "GPS non disponibile in questa pagina."; return; }
+    $("qrPos").textContent = "Rilevo la posizione...";
+    navigator.geolocation.getCurrentPosition(function (p) { qrPos(p.coords.latitude, p.coords.longitude, "GPS", p.coords.accuracy); },
+      function (err) { $("qrPos").textContent = "GPS non disponibile (" + err.message + "). Scrivi la via a mano."; }, { enableHighAccuracy: true, timeout: 15000 });
+  });
+  $("qrForm").addEventListener("change", function (e) {
+    if (e.target.name === "qrgrav") Array.prototype.forEach.call($("qrForm").querySelectorAll(".grav label"), function (l) { l.classList.toggle("on", l.contains(e.target)); });
+  });
+  $("qrForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var via = $("qrVia").value.trim(), civ = $("qrCiv").value.trim() || "s.n.c.", err = $("qrErr");
+    if (!via) { err.hidden = false; err.textContent = "Manca la via: scrivila o usa il GPS."; return; }
+    err.hidden = true;
+    var v = $("qrVoce").value, areaId = $("qrArea").value, grav = ($("qrForm").querySelector('input[name="qrgrav"]:checked') || {}).value || "media";
+    var nota = $("qrNota").value.trim();
+    if (qrCoords) nota += (nota ? "\n" : "") + "Coordinate GPS: " + qrCoords.lat.toFixed(6) + ", " + qrCoords.lon.toFixed(6) + " (https://maps.google.com/?q=" + qrCoords.lat + "," + qrCoords.lon + ")";
+    var id = "p" + (++S.seq) + "-" + Date.now();
+    S.problems.push({ id: id, voceId: v, areaId: areaId, via: via, civico: civ, luoghi: [{ via: via, civico: civ }], grav: grav, nota: nota, photos: qrFiles.length, date: isoDay(new Date()), sent: false });
+    PHOTOS[id] = qrFiles.map(function (f) { try { return URL.createObjectURL(f); } catch (x) { return null; } }).filter(Boolean);
+    FILES[id] = qrFiles.slice(); dbPut(id, FILES[id]);
+    checksOf(areaId)[v] = "problem";
+    qrFiles = []; qrCoords = null; qrThumbs();
+    $("qrVia").value = ""; $("qrCiv").value = ""; $("qrNota").value = ""; qrSet("Nessuna foto aggiunta.");
+    $("qrPos").textContent = "La posizione viene letta dalla foto, se la fotocamera la salva.";
+    save(); renderChecklist(); renderProblems(); paintMap(); showTab("problemi");
+  });
+
+  /* ---------- Backup dati ---------- */
+  $("btnExp").addEventListener("click", function () {
+    try {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" }));
+      a.download = "quartieri-liberi-backup.json"; document.body.appendChild(a); a.click(); a.remove();
+    } catch (x) { alert("Non riesco a creare il backup: " + x.message); }
+  });
+  $("inImp").addEventListener("change", function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var o = JSON.parse(rd.result);
+        if (!o || o.v !== 1 || !o.history || !o.problems) throw new Error("file non valido");
+        if (!confirm("Sostituire i dati di questa app con quelli del backup? Le foto dei problemi non sono incluse.")) return;
+        localStorage.setItem(KEY, JSON.stringify(o)); location.reload();
+      } catch (x) { alert("Backup non letto: " + x.message); }
+    };
+    rd.readAsText(f);
+  });
+
+  setQ(S.q, true);
+  renderNumeri();
+  renderArea();
+  renderChecklist();
+  renderProblems();
+  renderStorico();
+  renderEmails();
+  dbOpen(loadPhotos);
+  showTab(location.hash.replace("#", "") || "mappa");
+})();
+</script>
+</body>
+</html>
