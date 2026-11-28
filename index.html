@@ -1172,6 +1172,19 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   // Se Nominatim non da' il civico, cerca il numero piu' vicino (entro 80 m) su OpenStreetMap via Overpass.
   // Preferisce la stessa via (confronto tollerante: "Via Leopardi" = "Via Giacomo Leopardi"); se non la trova prende il piu' vicino in assoluto.
   var qrCivMsg = "";
+  // Servizio di riserva (Photon, dati OpenStreetMap): restituisce gli oggetti vicini con via e numero civico
+  async function qrPhoton(lat, lon) {
+    try {
+      var ac = new AbortController(), tmo = setTimeout(function () { ac.abort(); }, 8000);
+      var r = await fetch("https://photon.komoot.io/reverse?lat=" + lat + "&lon=" + lon + "&radius=0.1&limit=40", { signal: ac.signal });
+      clearTimeout(tmo);
+      if (!r.ok) return null;
+      return ((await r.json()).features || []).map(function (f) {
+        var p = f.properties || {}, c = (f.geometry && f.geometry.coordinates) || [];
+        return { street: p.street || (p.osm_key === "highway" ? p.name : "") || "", num: p.housenumber || "", lat: c[1], lon: c[0] };
+      });
+    } catch (e) { return null; }
+  }
   function qrViaKey(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\b(via|viale|piazza|largo|corso|vico|salita|calata|traversa|rampa)\b/g, "").replace(/[^a-z0-9]/g, ""); }
   async function qrCivicoVicino(lat, lon, road) {
     try {
@@ -1186,7 +1199,21 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
           if (r.ok) els = (await r.json()).elements || [];
         } catch (e2) {}
       }
-      if (!els) { qrCivMsg = "il servizio mappe non risponde, riprova con «Usa il GPS del telefono»"; return null; }
+      if (!els) {
+        var ph = await qrPhoton(lat, lon);
+        if (!ph) { qrCivMsg = "il servizio mappe non risponde, riprova tra poco"; return null; }
+        var rk0 = qrViaKey(road), s1 = "", sd1 = 1e9, a1 = "", ad1 = 1e9;
+        ph.forEach(function (x) {
+          if (!x.num || x.lat == null) return;
+          var d = Math.hypot((x.lat - lat) * 111000, (x.lon - lon) * 111000 * Math.cos(lat * Math.PI / 180)), sk = qrViaKey(x.street);
+          if (rk0 && sk && (sk === rk0 || sk.indexOf(rk0) >= 0 || rk0.indexOf(sk) >= 0) && d < sd1) { sd1 = d; s1 = x.num; }
+          if (d < ad1) { ad1 = d; a1 = x.num; }
+        });
+        if (s1) return { civ: s1, approx: sd1 > 25 };
+        if (a1) return { civ: a1, approx: true };
+        qrCivMsg = "nelle mappe qui vicino non ci sono numeri civici";
+        return null;
+      }
       var rk = qrViaKey(road), same = "", sd = 1e9, any = "", ad = 1e9;
       els.forEach(function (e) {
         var t = e.tags || {}, c = e.center || e; if (c.lat == null || !t["addr:housenumber"]) return;
@@ -1228,13 +1255,19 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
         if (r.ok) els = (await r.json()).elements || [];
       } catch (e) {}
     }
-    if (!els) return;
-    var seen = {};
-    els.forEach(function (e) {
-      var n = e.tags && e.tags.name; if (!n || !e.geometry || !e.geometry.length) return;
-      var d = qrDist(lat, lon, e.geometry); if (!(n in seen) || d < seen[n]) seen[n] = d;
-    });
-    var nomi = Object.keys(seen).sort(function (a, b) { return seen[a] - seen[b]; }).slice(0, 5);
+    var nomi = [];
+    if (!els) {
+      var ph = await qrPhoton(lat, lon);
+      (ph || []).forEach(function (x) { if (x.street && nomi.indexOf(x.street) < 0) nomi.push(x.street); });
+      nomi = nomi.slice(0, 5);
+    } else {
+      var seen = {};
+      els.forEach(function (e) {
+        var n = e.tags && e.tags.name; if (!n || !e.geometry || !e.geometry.length) return;
+        var d = qrDist(lat, lon, e.geometry); if (!(n in seen) || d < seen[n]) seen[n] = d;
+      });
+      nomi = Object.keys(seen).sort(function (a, b) { return seen[a] - seen[b]; }).slice(0, 5);
+    }
     if (!nomi.length) return;
     var lab = document.createElement("div"); lab.className = "meta"; lab.textContent = "Vie vicine: tocca quella giusta"; box.appendChild(lab);
     var row = document.createElement("div"); row.className = "row"; box.appendChild(row);
