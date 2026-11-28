@@ -1186,7 +1186,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   /* Dalla via trovata col GPS/foto, trova l'area corrispondente */
   function qrNorm(t) {
     return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, " ")
-      .replace(/[^a-z0-9 ]+/g, " ").replace(/\b(e|di|del|della|dello|dei|degli|delle|d|a|al|alla|agli|accessi|traverse|traversa|tratto|restante|primo|nord|sud|i|ii)\b/g, " ").replace(/\s+/g, " ").trim();
+      .replace(/[^a-z0-9 ]+/g, " ").replace(/\b(giovanni|giovan|gian) ?battista\b/g, "giambattista").replace(/\b(e|di|del|della|dello|dei|degli|delle|d|a|al|alla|agli|accessi|traverse|traversa|tratto|restante|primo|nord|sud|i|ii)\b/g, " ").replace(/\s+/g, " ").trim();
   }
   function qrAreaDaVia(road, a) {
     var r = qrNorm(road); if (!r) return null;
@@ -1201,7 +1201,20 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
         if (ok) hits.push({ ar: ar, q: QU[k] });
       });
     });
-    if (!hits.length) return null;
+    if (!hits.length) {
+      var rt = r.split(" "), rl = rt[rt.length - 1];
+      if (rt.length > 1 && rl.length >= 4) QORD.forEach(function (k) {
+        QU[k].aree.forEach(function (ar) {
+          var ok = ar.strade.some(function (st) {
+            var t = qrNorm(st.indexOf("|") >= 0 ? st.split("|")[1] : st).split(" ");
+            return t.length > 1 && t[0] === rt[0] && t[t.length - 1] === rl;
+          });
+          if (ok) hits.push({ ar: ar, q: QU[k] });
+        });
+      });
+      if (hits.length) { var h0 = hits[0]; return { ar: h0.ar, q: h0.q, dubbio: true }; }
+      return null;
+    }
     var best = hits.filter(function (h) { return zona && zona.indexOf(qrNorm(h.q.nome)) >= 0; })[0] || hits[0];
     return { ar: best.ar, q: best.q, dubbio: hits.length > 1 };
   }
@@ -1311,10 +1324,12 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
       var b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = n;
       b.addEventListener("click", function () {
         $("qrVia").value = n; $("qrCiv").value = "";
+        var tv = qrAreaDaVia(n, {}); if (tv) $("qrArea").value = tv.ar.id;
         $("qrPos").textContent = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " · " + n + " · cerco il civico...";
         qrCivicoVicino(lat, lon, n).then(function (cv) {
           if (cv && cv.civ && !$("qrCiv").value.trim()) $("qrCiv").value = cv.civ;
-          $("qrPos").textContent = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " · " + n + (cv && cv.civ ? " " + cv.civ + (cv.approx ? " (civico più vicino: controllalo)" : "") : " · civico non trovato, scrivilo");
+          $("qrPos").textContent = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " · " + n + (cv && cv.civ ? " " + cv.civ + (cv.approx ? " (civico più vicino: controllalo)" : "") : " · civico non trovato, scrivilo") +
+            (tv ? " · Area: " + tv.q.nome + " – " + tv.ar.nome + (tv.dubbio ? " (controlla)" : "") : " · area non riconosciuta, sceglila.");
         });
       });
       row.appendChild(b);
