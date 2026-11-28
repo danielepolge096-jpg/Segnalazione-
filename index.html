@@ -994,7 +994,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
         '<div class="field"><span class="label">Oggetto</span><div>' + esc(h.oggetto) + '</div></div>' +
         '<div class="field"><span class="label">Testo</span><textarea readonly rows="10">' + esc(h.corpo) + '</textarea></div>' +
         '<div class="row"><button class="btn primary sm" data-hact="done" data-hid="' + h.id + '">' + (h.done ? "Riapri (ancora da fare)" : "Segna come risolto") + '</button>' +
-        (h.kind === "ing" || h.done ? "" : '<button class="btn sm" data-hact="soll" data-hid="' + h.id + '">Sollecito</button>') +
+        (h.kind === "ing" || h.done ? "" : '<button class="btn sm" data-hact="soll" data-hid="' + h.id + '">Sollecito</button><button class="btn sm" data-hact="sollpec" data-hid="' + h.id + '">Sollecito PEC in Gmail</button>') +
         '<button class="btn sm" data-hact="copy" data-hid="' + h.id + '">Copia testo</button>' +
         '<button class="btn sm danger" data-hact="del" data-hid="' + h.id + '">Elimina dallo storico</button></div></div></details>';
     }).join("");
@@ -1003,6 +1003,25 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
     var b = e.target.closest("button[data-hact]"); if (!b) return;
     var h = S.history.filter(function (x) { return x.id === b.getAttribute("data-hid"); })[0]; if (!h) return;
     if (b.getAttribute("data-hact") === "done") { h.done = !h.done; h.doneTs = h.done ? Date.now() : null; save(); renderStorico(); return; }
+    if (b.getAttribute("data-hact") === "sollpec") {
+      /* Sollecito alle PEC (campi A e Cc della segnalazione originale), bozza già compilata in Gmail. Invialo dall'account PEC. */
+      var pTo = splitAddr(h.to), pCc = splitAddr(h.cc).filter(function (x) { return pTo.indexOf(x) < 0; });
+      if (!pTo.length) { flash(b, "Manca l'indirizzo PEC"); return; }
+      var pn = (h.solleciti ? h.solleciti.length : 0) + 1;
+      var pOgg = "SOLLECITO" + (pn > 1 ? " n. " + pn : "") + " – " + h.oggetto;
+      var pCorpo = "Spett.le Ufficio,\n\nsi sollecita un riscontro alla segnalazione inviata il " + fmtTs(h.ts) + (h.solleciti && h.solleciti.length ? " (già sollecitata il " + fmtTs(h.solleciti[h.solleciti.length - 1]) + ")" : "") +
+        ", relativa a: " + h.tipo + " – " + h.luogo + ".\nAd oggi il problema risulta ancora non risolto. Si chiede un intervento e una risposta.\n\nCordiali saluti\nFuorigrotta in Movimento\n\n--- Segnalazione originale ---\n" + h.corpo;
+      if (!h.solleciti) h.solleciti = [];
+      h.solleciti.push(Date.now()); save(); renderStorico();
+      var pQ = "?subject=" + encodeURIComponent(pOgg) + (pCc.length ? "&cc=" + encodeURIComponent(pCc.join(",")) : "") + "&body=" + encodeURIComponent(pCorpo);
+      var pMail = "mailto:" + pTo.join(",") + pQ;
+      if (/android/i.test(navigator.userAgent)) {
+        window.location.href = "intent:" + pTo.join(",") + pQ + "#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=com.google.android.gm;S.browser_fallback_url=" + encodeURIComponent(pMail) + ";end";
+      } else {
+        window.location.href = pMail;
+      }
+      return;
+    }
     if (b.getAttribute("data-hact") === "soll") {
       var hsp = mailSplit(h.to, h.cc, h.voce), toE = hsp.to, ccE = hsp.cc;
       if (!toE.length) { flash(b, "Manca l'email ordinaria dell'ufficio"); return; }
