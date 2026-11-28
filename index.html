@@ -8,24 +8,24 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#1d4ea8">
+<meta name="theme-color" content="#8f1f14">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #f1f4f8; --surface: #ffffff; --fg: #14202e; --muted: #566679; --line: #d3dae4;
-  --accent: #1d4ea8; --accent-fg: #ffffff;
-  --ok: #1d7448; --ok-bg: #e1f2e8; --warn: #8f5a00; --warn-bg: #faeed3; --crit: #b3261e; --crit-bg: #fae3e0;
+  --bg: #f7efe1; --surface: #fffaf0; --fg: #2a1410; --muted: #6f5144; --line: #e3d2b8;
+  --accent: #a82f1f; --accent-fg: #ffffff;
+  --ok: #1d7448; --ok-bg: #e1f2e8; --warn: #8f5a00; --warn-bg: #faeed3; --crit: #5c1410; --crit-bg: #f3d9d3;
   --font-d: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
   --font-b: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-m: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0e1620; --surface: #172230; --fg: #e8edf3; --muted: #9aa9bb; --line: #2b3a4b;
-    --accent: #7ba6ee; --accent-fg: #0e1620;
-    --ok: #6fcf9b; --ok-bg: #173a29; --warn: #e8b650; --warn-bg: #3b2f12; --crit: #f28d85; --crit-bg: #40201e;
+    --bg: #1c110d; --surface: #2a1914; --fg: #f5e9d6; --muted: #c9b199; --line: #4a3027;
+    --accent: #e8b030; --accent-fg: #1c110d;
+    --ok: #6fcf9b; --ok-bg: #173a29; --warn: #e8b650; --warn-bg: #3b2f12; --crit: #ff9a8a; --crit-bg: #4a1f1a;
     color-scheme: dark;
   }
 }
@@ -138,6 +138,33 @@ details.prob > summary::-webkit-details-marker { display: none; }
 select { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
 details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
 [hidden] { display: none !important; }
+
+/* ---------- Look rinnovato ---------- */
+:root { --accent2: #e0a526; --grad: linear-gradient(135deg, #8f1f14 0%, #c2452a 55%, #e0a526 100%); --shadow: 0 1px 2px rgba(42,20,16,.08), 0 8px 24px -8px rgba(143,31,20,.28); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --grad: linear-gradient(135deg, #a32a1d 0%, #d9622c 55%, #e8b030 100%); --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -8px rgba(0,0,0,.6); } }
+body { background: radial-gradient(900px 380px at 50% -120px, rgba(224,165,38,.22), transparent 70%), var(--bg); }
+header.top { position: relative; margin: 0 -16px; padding: 22px 16px 18px; background: var(--grad); border-radius: 0 0 28px 28px; box-shadow: var(--shadow); }
+header.top h1 { color: #fff; font-size: 2.6rem; line-height: 1; letter-spacing: .02em; text-shadow: 0 2px 10px rgba(0,0,0,.25); padding-right: 52px; }
+header.top h1::before { content: "📍"; font-size: 1.5rem; margin-right: 8px; vertical-align: .08em; }
+.tabs { border: 0; border-radius: 999px; padding: 4px; gap: 4px; background: rgba(255,255,255,.2); backdrop-filter: blur(6px); }
+.tabs button { border-radius: 999px; color: #fff; transition: background .2s, color .2s, transform .12s; }
+.tabs button[aria-selected="true"] { background: #fff; color: #8f1f14; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.card { border-radius: 20px; border-color: transparent; box-shadow: var(--shadow); }
+h2 { color: var(--accent); }
+.btn { border-radius: 999px; padding: 10px 16px; transition: transform .12s, box-shadow .2s, filter .2s; box-shadow: 0 1px 2px rgba(20,32,46,.08); }
+.btn.primary { color: #fff; background: var(--grad); border-color: transparent; box-shadow: 0 6px 16px -6px rgba(143,31,20,.55); }
+.btn:active, .tabs button:active, summary:active { transform: scale(.95); }
+input[type="text"], textarea, select { border-radius: 14px; }
+details.prob { border-radius: 18px; box-shadow: var(--shadow); border-color: transparent; }
+#map { border-radius: 20px; border-color: transparent; box-shadow: var(--shadow); }
+#sndBtn, #musBtn { position: absolute; top: 18px; right: 16px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.22); color: #fff; font-size: 1.25rem; cursor: pointer; display: grid; place-items: center; }
+#musBtn { right: 68px; }
+#musBtn[aria-pressed="false"] { opacity: .55; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("fim-logo.png") center / min(78vw, 520px) auto no-repeat; filter: blur(18px); opacity: .17; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body::before { opacity: .14; } }
+@keyframes pop { 0% { transform: scale(.96); opacity: .6; } 100% { transform: scale(1); opacity: 1; } }
+#viewSegnala:not([hidden]), #viewMappa:not([hidden]), #viewProb:not([hidden]), #viewStor:not([hidden]) { animation: pop .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -146,6 +173,8 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
+    <button type="button" id="sndBtn" aria-label="Suoni attivi: tocca per silenziare">🔔</button>
+    <button type="button" id="musBtn" aria-label="Musica di sottofondo">🎵</button>
     <div class="tabs" role="tablist">
       <button role="tab" id="tabMappa" aria-selected="true" data-tab="mappa">Mappa</button>
       <button role="tab" id="tabSegn" aria-selected="false" data-tab="segnala">Segnala</button>
@@ -1537,6 +1566,112 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   renderEmails();
   dbOpen(loadPhotos);
   showTab(location.hash.replace("#", "") || "mappa");
+})();
+</script>
+<script>
+(function () {
+  var on = true, ctx = null;
+  try { on = localStorage.getItem("snd") !== "0"; } catch (e) {}
+  var btn = document.getElementById("sndBtn");
+  function paint() { btn.textContent = on ? "🔔" : "🔕"; btn.setAttribute("aria-label", on ? "Suoni attivi: tocca per silenziare" : "Suoni spenti: tocca per attivare"); }
+  function tone(f, t0, d, type, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + t0;
+    o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + 0.02);
+  }
+  /* "Fium": rumore filtrato che sale veloce, come una busta che parte */
+  function whoosh() {
+    var len = Math.floor(ctx.sampleRate * 0.5), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    var src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    src.buffer = buf; f.type = "bandpass"; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(4200, t + 0.38);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t + 0.5);
+    tone(500, 0, .35, "sine", .05);
+  }
+  function play(kind) {
+    if (!on) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === "suspended") ctx.resume();
+      if (kind === "ok") { tone(523, 0, .18, "triangle", .14); tone(659, .09, .18, "triangle", .14); tone(784, .18, .32, "triangle", .14); }
+      else if (kind === "send") { whoosh(); }
+      else if (kind === "del") { tone(330, 0, .12, "square", .05); tone(220, .09, .18, "square", .05); }
+      else if (kind === "tab") { tone(660, 0, .07, "sine", .08); }
+      else { tone(520, 0, .06, "sine", .08); }
+      if (navigator.vibrate) navigator.vibrate(kind === "ok" ? [12, 40, 12] : 8);
+    } catch (e) {}
+  }
+  btn.addEventListener("click", function (e) {
+    e.stopPropagation(); on = !on; paint();
+    try { localStorage.setItem("snd", on ? "1" : "0"); } catch (x) {}
+    play("tab");
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button, a.btn, summary"); if (!b || b === btn) return;
+    var pa = b.getAttribute("data-pact"), ha = b.getAttribute("data-hact");
+    if (pa === "sent" && b.getAttribute("data-armed") === "1") { play("send"); setTimeout(function () { play("ok"); }, 350); }
+    else if (ha === "done") play("ok");
+    else if (pa === "del" || ha === "del") play("del");
+    else if (pa === "share" || pa === "mail" || pa === "pecmail" || pa === "aruba" || ha === "soll" || ha === "sollpec") play("send");
+    else if (b.getAttribute("role") === "tab") play("tab");
+    else play("tap");
+  }, true);
+  paint();
+})();
+</script>
+<script>
+(function () {
+  var btn = document.getElementById("musBtn"), on = true, ctx = null, master = null, timer = null, step = 0, next = 0;
+  /* Canzone scelta: file enjoy_.mp3 nella stessa cartella di index.html. */
+  var song = new Audio("enjoy_.mp3"), songOk = true; song.loop = true; song.volume = 0.5; song.preload = "auto";
+  song.addEventListener("error", function () { songOk = false; });
+  var started = false;
+  try { on = localStorage.getItem("mus") !== "0"; } catch (e) {}
+  /* Do - Sol - La min - Fa, loop lento e morbido */
+  var CH = [[261.6, 329.6, 392], [196, 246.9, 392], [220, 261.6, 329.6], [174.6, 220, 261.6]];
+  var ARP = [0, 1, 2, 1, 2, 1, 0, 2];
+  var BEAT = 0.55;
+  function paint() { btn.setAttribute("aria-pressed", String(on)); btn.textContent = on ? "🎵" : "🔇"; btn.setAttribute("aria-label", on ? "Musica accesa: tocca per spegnere" : "Musica spenta: tocca per accendere"); }
+  function note(f, t, d, type, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.05);
+  }
+  function schedule() {
+    while (next < ctx.currentTime + 1.2) {
+      var bar = Math.floor(step / 8) % CH.length, c = CH[bar], i = step % 8;
+      if (i === 0) { c.forEach(function (f) { note(f / 2, next, BEAT * 8, "sine", 0.05); }); }
+      note(c[ARP[i]] * 2, next, BEAT * 1.6, "triangle", 0.035);
+      next += BEAT; step++;
+    }
+  }
+  function start() {
+    if (!on) return;
+    started = true;
+    if (songOk) { var pr = song.play(); if (pr && pr.catch) pr.catch(function () {}); }
+    return; /* niente melodia di riserva: il sottofondo è solo la canzone */
+    if (timer) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (!master) { master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination); }
+      if (ctx.state === "suspended") ctx.resume();
+      next = ctx.currentTime + 0.1; timer = setInterval(schedule, 250); schedule();
+    } catch (e) {}
+  }
+  function stop() { try { song.pause(); } catch (e) {} if (timer) { clearInterval(timer); timer = null; } if (ctx && ctx.state === "running") ctx.suspend(); }
+  btn.addEventListener("click", function (e) {
+    e.stopPropagation(); on = !on; paint();
+    try { localStorage.setItem("mus", on ? "1" : "0"); } catch (x) {}
+    if (on) start(); else stop();
+  });
+  /* i browser fanno partire l'audio solo dopo un tocco: parte al primo tocco sulla pagina */
+  document.addEventListener("pointerdown", function once() { document.removeEventListener("pointerdown", once, true); start(); }, true);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); else if (on) start(); });
+  paint();
 })();
 </script>
 </body>
