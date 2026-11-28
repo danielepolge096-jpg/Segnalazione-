@@ -509,7 +509,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
     if (name !== "problemi" && name !== "storico" && name !== "segnala") name = "mappa";
     $("viewSegnala").hidden = name !== "segnala";
     $("tabSegn").setAttribute("aria-selected", String(name === "segnala"));
-    if (name === "segnala") qrFill();
+    if (name === "segnala") qrFill(); else $("hTitle").textContent = CUR.nome;
     $("viewMappa").hidden = name !== "mappa";
     $("viewProb").hidden = name !== "problemi";
     $("viewStor").hidden = name !== "storico";
@@ -1159,6 +1159,12 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
     });
   }
 
+  function qrSyncTitle() {
+    var id = $("qrArea").value;
+    if (id && QOF[id]) $("hTitle").textContent = QU[QOF[id]].nome;
+  }
+  $("qrArea").addEventListener("change", qrSyncTitle);
+
   function qrFill() {
     var cur = $("qrArea").value || S.areaId || (CUR.aree[0] && CUR.aree[0].id);
     $("qrArea").innerHTML = QORD.map(function (k) {
@@ -1168,6 +1174,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
     }).join("");
     if (S.areaId && !qrFiles.length && !$("qrVia").value) cur = S.areaId;
     if (cur && areaById(cur)) $("qrArea").value = cur;
+    qrSyncTitle();
     if (!$("qrVoce").options.length) {
       var cv = $("qrVoce").value;
       $("qrVoce").innerHTML = MACRO.map(function (m) {
@@ -1324,7 +1331,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
       var b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = n;
       b.addEventListener("click", function () {
         $("qrVia").value = n; $("qrCiv").value = "";
-        var tv = qrAreaDaVia(n, {}); if (tv) $("qrArea").value = tv.ar.id;
+        var tv = qrAreaDaVia(n, {}); if (tv) { $("qrArea").value = tv.ar.id; qrSyncTitle(); }
         $("qrPos").textContent = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " · " + n + " · cerco il civico...";
         qrCivicoVicino(lat, lon, n).then(function (cv) {
           if (cv && cv.civ && !$("qrCiv").value.trim()) $("qrCiv").value = cv.civ;
@@ -1350,7 +1357,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
       if (!civ) { var cv = await qrCivicoVicino(lat, lon, road); if (cv) { civ = cv.civ; approx = cv.approx; } }
       if (civ && (fonte === "GPS" || !$("qrCiv").value.trim())) $("qrCiv").value = civ;
       var trovata = road ? qrAreaDaVia(road, a) : null;
-      if (trovata) $("qrArea").value = trovata.ar.id;
+      if (trovata) { $("qrArea").value = trovata.ar.id; qrSyncTitle(); }
       $("qrPos").textContent = base + (road ? " · " + road + (civ ? " " + civ + (approx ? " (civico più vicino: controllalo)" : "") : " · civico non trovato" + (qrCivMsg ? " (" + qrCivMsg + ")" : "") + ", scrivilo") : " · via non trovata, scrivila.") +
         (trovata ? " · Area: " + trovata.q.nome + " – " + trovata.ar.nome + (trovata.dubbio ? " (controlla: la via è in più aree)" : "") : (road ? " · area non riconosciuta, sceglila." : ""));
     } catch (e) { $("qrPos").textContent = base + " · indirizzo non trovato, scrivi la via."; }
