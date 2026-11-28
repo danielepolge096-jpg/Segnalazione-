@@ -182,7 +182,7 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
 #radPanel[hidden] { display: none; }
 #radPanel .wrap2 { max-width: 640px; margin: 0 auto; display: grid; gap: 10px; }
 #radList { display: grid; gap: 8px; }
-#radList button { text-align: left; }
+#radList button { text-align: left; border-radius: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-width: 0; line-height: 1.3; }
 @keyframes pop { 0% { transform: scale(.96); opacity: .6; } 100% { transform: scale(1); opacity: 1; } }
 #viewSegnala:not([hidden]), #viewMappa:not([hidden]), #viewProb:not([hidden]), #viewStor:not([hidden]) { animation: pop .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -1745,7 +1745,7 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
         if (!out.length) { st("Nessuna stazione trovata con questo nome."); return; }
         st("Tocca una stazione per ascoltarla.");
         out.forEach(function (o) {
-          var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "▶ " + o.n;
+          var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.title = o.n; b.textContent = "▶ " + (o.n.length > 40 ? o.n.slice(0, 40).trim() + "…" : o.n);
           b.addEventListener("click", function () { r.setAttribute("data-n", o.n); play(o.n, o.u); });
           L.appendChild(b);
         });
