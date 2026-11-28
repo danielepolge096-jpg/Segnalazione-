@@ -1201,10 +1201,61 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
       return null;
     } catch (e) { return null; }
   }
+  // Distanza minima (m) tra il punto e una strada (lista di punti), calcolata sui segmenti
+  function qrDist(lat, lon, g) {
+    var k = Math.cos(lat * Math.PI / 180), best = 1e9, i;
+    function xy(p) { return [(p.lon - lon) * 111000 * k, (p.lat - lat) * 111000]; }
+    if (g.length === 1) { var P = xy(g[0]); return Math.hypot(P[0], P[1]); }
+    for (i = 0; i < g.length - 1; i++) {
+      var A = xy(g[i]), B = xy(g[i + 1]), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy;
+      var t = L ? Math.max(0, Math.min(1, -(A[0] * dx + A[1] * dy) / L)) : 0;
+      best = Math.min(best, Math.hypot(A[0] + t * dx, A[1] + t * dy));
+    }
+    return best;
+  }
+  // Mostra le vie piu' vicine come pulsanti: il GPS spesso sbaglia di qualche metro e sceglie la via accanto
+  async function qrVieVicine(lat, lon) {
+    var box = $("qrVie");
+    if (!box) { box = document.createElement("div"); box.id = "qrVie"; $("qrPos").parentNode.insertBefore(box, $("qrPos").nextSibling); }
+    box.innerHTML = "";
+    var q = '[out:json][timeout:15];way(around:70,' + lat + ',' + lon + ')["highway"]["name"];out geom tags 40;';
+    var eps = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"], els = null;
+    for (var i = 0; i < eps.length && !els; i++) {
+      try {
+        var ac = new AbortController(), tmo = setTimeout(function () { ac.abort(); }, 7000);
+        var r = await fetch(eps[i], { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ac.signal });
+        clearTimeout(tmo);
+        if (r.ok) els = (await r.json()).elements || [];
+      } catch (e) {}
+    }
+    if (!els) return;
+    var seen = {};
+    els.forEach(function (e) {
+      var n = e.tags && e.tags.name; if (!n || !e.geometry || !e.geometry.length) return;
+      var d = qrDist(lat, lon, e.geometry); if (!(n in seen) || d < seen[n]) seen[n] = d;
+    });
+    var nomi = Object.keys(seen).sort(function (a, b) { return seen[a] - seen[b]; }).slice(0, 5);
+    if (!nomi.length) return;
+    var lab = document.createElement("div"); lab.className = "meta"; lab.textContent = "Vie vicine: tocca quella giusta"; box.appendChild(lab);
+    var row = document.createElement("div"); row.className = "row"; box.appendChild(row);
+    nomi.forEach(function (n) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = n;
+      b.addEventListener("click", function () {
+        $("qrVia").value = n; $("qrCiv").value = "";
+        $("qrPos").textContent = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " · " + n + " · cerco il civico...";
+        qrCivicoVicino(lat, lon, n).then(function (cv) {
+          if (cv && cv.civ && !$("qrCiv").value.trim()) $("qrCiv").value = cv.civ;
+          $("qrPos").textContent = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " · " + n + (cv && cv.civ ? " " + cv.civ + (cv.approx ? " (civico più vicino: controllalo)" : "") : " · civico non trovato, scrivilo");
+        });
+      });
+      row.appendChild(b);
+    });
+  }
   async function qrPos(lat, lon, fonte, acc) {
     qrCoords = { lat: lat, lon: lon };
     var base = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " (" + fonte + (acc ? ", ±" + Math.round(acc) + " m" : "") + ")" + (acc && acc > 25 ? " – GPS poco preciso: controlla la via" : "");
     $("qrPos").textContent = base;
+    qrVieVicine(lat, lon).catch(function () {});
     try {
       var r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=19&accept-language=it&lat=" + lat + "&lon=" + lon);
       var j = await r.json(), a = j.address || {};
