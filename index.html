@@ -1180,7 +1180,9 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
       qrCivMsg = "";
       for (var ei = 0; ei < eps.length && !els; ei++) {
         try {
-          var r = await fetch(eps[ei], { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+          var ac = new AbortController(), tmo = setTimeout(function () { ac.abort(); }, 7000);
+          var r = await fetch(eps[ei], { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ac.signal });
+          clearTimeout(tmo);
           if (r.ok) els = (await r.json()).elements || [];
         } catch (e2) {}
       }
@@ -1201,7 +1203,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   }
   async function qrPos(lat, lon, fonte, acc) {
     qrCoords = { lat: lat, lon: lon };
-    var base = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " (" + fonte + (acc ? ", ±" + Math.round(acc) + " m" : "") + ")";
+    var base = "Posizione " + lat.toFixed(5) + ", " + lon.toFixed(5) + " (" + fonte + (acc ? ", ±" + Math.round(acc) + " m" : "") + ")" + (acc && acc > 25 ? " – GPS poco preciso: controlla la via" : "");
     $("qrPos").textContent = base;
     try {
       var r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=19&accept-language=it&lat=" + lat + "&lon=" + lon);
@@ -1209,6 +1211,7 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
       var road = a.road || a.pedestrian || a.footway || a.path || "";
       if (road && (fonte === "GPS" || !$("qrVia").value.trim())) $("qrVia").value = road;
       var civ = a.house_number || "", approx = false;
+      if (!civ) $("qrPos").textContent = base + (road ? " · " + road : "") + " · cerco il civico...";
       if (!civ) { var cv = await qrCivicoVicino(lat, lon, road); if (cv) { civ = cv.civ; approx = cv.approx; } }
       if (civ && (fonte === "GPS" || !$("qrCiv").value.trim())) $("qrCiv").value = civ;
       var trovata = road ? qrAreaDaVia(road, a) : null;
@@ -1297,11 +1300,28 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   });
   $("qrClear").addEventListener("click", function () { qrFiles = []; qrUltimoScatto = []; $("qrSalva").hidden = true; qrThumbs(); qrSet("Nessuna foto aggiunta."); });
   $("qrAI").addEventListener("click", qrRun);
+  var qrWatch = null;
   $("qrGps").addEventListener("click", function () {
     if (!navigator.geolocation) { $("qrPos").textContent = "GPS non disponibile in questa pagina."; return; }
-    $("qrPos").textContent = "Rilevo la posizione...";
-    navigator.geolocation.getCurrentPosition(function (p) { qrPos(p.coords.latitude, p.coords.longitude, "GPS", p.coords.accuracy); },
-      function (err) { $("qrPos").textContent = "GPS non disponibile (" + err.message + "). Scrivi la via a mano."; }, { enableHighAccuracy: true, timeout: 15000 });
+    if (qrWatch != null) { try { navigator.geolocation.clearWatch(qrWatch); } catch (x) {} qrWatch = null; }
+    var best = null, done = false, tm = null;
+    function fine() {
+      if (done) return; done = true; clearTimeout(tm);
+      try { navigator.geolocation.clearWatch(qrWatch); } catch (x) {} qrWatch = null;
+      if (best) qrPos(best.latitude, best.longitude, "GPS", best.accuracy);
+      else $("qrPos").textContent = "GPS non disponibile. Scrivi la via a mano.";
+    }
+    tm = setTimeout(fine, 12000);
+    $("qrPos").textContent = "Rilevo la posizione, resta fermo qualche secondo...";
+    qrWatch = navigator.geolocation.watchPosition(function (p) {
+      if (!best || p.coords.accuracy < best.accuracy) best = p.coords;
+      $("qrPos").textContent = "Rilevo la posizione (±" + Math.round(best.accuracy) + " m)...";
+      if (best.accuracy <= 12) fine();
+    }, function (err) {
+      if (best) { fine(); return; }
+      done = true; clearTimeout(tm); try { navigator.geolocation.clearWatch(qrWatch); } catch (x) {} qrWatch = null;
+      $("qrPos").textContent = "GPS non disponibile (" + err.message + "). Scrivi la via a mano.";
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
   });
   $("qrForm").addEventListener("change", function (e) {
     if (e.target.name === "qrgrav") Array.prototype.forEach.call($("qrForm").querySelectorAll(".grav label"), function (l) { l.classList.toggle("on", l.contains(e.target)); });
