@@ -423,19 +423,19 @@ details.apik summary { cursor: pointer; color: var(--muted); font-size: .85rem; 
   var ASIA_PEC = "asianapoli.info@pec.it";
   /* Per ogni voce della checklist: a = destinatari principali, cc = altri uffici, asia = aggiungi anche ASIA */
   var DEST = {
-    v1: { a: [ASIA_PEC, P.igiene], cc: [], asia: false },
-    v2: { a: [ASIA_PEC, P.igiene], cc: [P.polizia], asia: false },
-    v3: { a: [P.polizia], cc: [P.mun10tec], asia: false },
-    v4: { a: [ASIA_PEC, P.igiene], cc: [], asia: false },
-    v5: { a: [P.illum], cc: [P.mun10tec], asia: false },
-    v6: { a: [P.mun10tec, P.mun10], cc: [P.viabilita], asia: false },
-    v7: { a: [P.mun10tec, P.mun10], cc: [P.strade], asia: false },
-    v8: { a: [P.mun10tec, P.mun10], cc: [P.strade], asia: false },
-    v9: { a: [P.trasporto], cc: [P.mun10tec], asia: false },
-    v10: { a: [P.verde], cc: [P.mun10tec], asia: false },
-    v11: { a: [P.verde], cc: [P.mun10tec], asia: false },
-    v12: { a: [P.arredo], cc: [P.mun10tec], asia: false },
-    v13: { a: [P.patrimonio], cc: [P.mun10tec], asia: false }
+    v1: { a: [ASIA_PEC, P.igiene], cc: [P.mun10tec, P.polizia], asia: false },
+    v2: { a: [ASIA_PEC, P.igiene], cc: [P.polizia, P.mun10tec, P.strade], asia: false },
+    v3: { a: [P.polizia, P.patrimonio], cc: [P.mun10tec, P.arredo, P.igiene], asia: false },
+    v4: { a: [ASIA_PEC, P.igiene], cc: [P.mun10tec, P.strade], asia: false },
+    v5: { a: [P.illum], cc: [P.mun10tec, P.strade, P.polizia], asia: false },
+    v6: { a: [P.mun10tec, P.mun10], cc: [P.viabilita, P.polizia, P.strade], asia: false },
+    v7: { a: [P.mun10tec, P.mun10], cc: [P.strade, P.viabilita, P.polizia], asia: false },
+    v8: { a: [P.mun10tec, P.mun10], cc: [P.strade, P.viabilita, P.arredo], asia: false },
+    v9: { a: [P.trasporto], cc: [P.mun10tec, P.viabilita, P.arredo], asia: false },
+    v10: { a: [P.verde], cc: [P.mun10tec, P.polizia, P.strade], asia: false },
+    v11: { a: [P.verde], cc: [P.mun10tec, P.igiene, P.arredo], asia: false },
+    v12: { a: [P.arredo], cc: [P.mun10tec, P.verde, P.polizia], asia: false },
+    v13: { a: [P.patrimonio], cc: [P.mun10tec, P.polizia, P.arredo], asia: false }
   };
   var KEY = "fuorigrotta-libera-v1";
 
