@@ -45,6 +45,11 @@ h1 { font-family: var(--font-d); font-weight: 700; font-size: 2rem; letter-spaci
 .qtabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); }
 .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.fold > summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; list-style: none; padding: 2px 0; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "▾"; float: right; }
+.fold[open] > summary::after { content: "▴"; }
+.foldbody { display: grid; gap: 12px; margin-top: 12px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
 .label { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 h2 { font-family: var(--font-d); font-weight: 700; font-size: 1.35rem; margin: 0; text-transform: uppercase; letter-spacing: .02em; }
@@ -203,26 +208,37 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
       <button role="tab" id="tabSegn" aria-selected="false" data-tab="segnala">Segnala</button>
       <button role="tab" id="tabProb" aria-selected="false" data-tab="problemi">Problemi <span id="probCount"></span></button>
       <button role="tab" id="tabStor" aria-selected="false" data-tab="storico">Storico <span id="storCount"></span></button>
+      <button role="tab" id="tabCall" aria-selected="false" data-tab="chiamate">Chiamate <span id="callCount"></span></button>
     </div>
   </header>
 
   <main id="viewMappa" class="wrap" style="padding:0">
     <section class="card" aria-label="Numeri utili">
-      <div class="label">Chiama subito</div>
+      <details class="fold"><summary>📞 Chiama subito</summary><div class="foldbody">
+      <div class="row"><button type="button" class="btn sm" id="cGps">📍 Dove sono</button><span class="meta">per Polizia e emergenze</span></div>
+      <div class="meta" id="cPos"></div>
+      <input type="text" id="cMotivo" class="pform" placeholder="Per cosa chiami la Polizia? (es. auto in doppia fila)" autocomplete="off" style="width:100%;box-sizing:border-box;margin:6px 0">
       <div id="numeri" class="numeri"></div>
+      </div></details>
     </section>
 
     <section class="card" id="ingCard" hidden>
-      <div class="row"><h2>Ingombranti ASIA</h2><span class="pct" id="ingPct"></span></div>
-      <div class="meta">Numero ASIA: <strong id="ingTel"></strong>. Dopo la chiamata annota qui cosa ritirano e il numero di prenotazione.</div>
+      <details class="fold"><summary>🛋️ Ingombranti ASIA <span class="pct" id="ingPct"></span></summary><div class="foldbody">
+      <div class="meta">Numero ASIA: <strong id="ingTel"></strong>. Scatta la foto, controlla via e cosa, poi chiama. Dopo la chiamata annota il numero di prenotazione.</div>
+      <div class="row"><a class="btn primary" id="ingCall" data-call="ing" href="#">Chiama ASIA</a></div>
       <form id="ingForm" class="pform" novalidate>
+        <div class="row"><label class="btn sm" style="cursor:pointer">📷 Scatta foto<input type="file" class="ingFoto" accept="image/*" capture="environment" style="display:none"></label><label class="btn sm" style="cursor:pointer">🖼️ Allega foto<input type="file" class="ingFoto" accept="image/*,.heic,.heif" style="display:none"></label><button type="button" class="btn sm" id="ingGps">📍 Usa il GPS</button></div>
+        <div class="thumbs" id="ingThumb"></div>
+        <div class="meta" id="ingInfo"></div>
+        <div class="meta" id="ingPos"></div>
         <input type="text" name="via" placeholder="Via e civico (es. Via Leopardi 12)" autocomplete="off">
         <input type="text" name="cosa" placeholder="Cosa ritirano (es. divano, frigorifero)" autocomplete="off">
         <input type="text" name="num" placeholder="Numero prenotazione (facoltativo)" autocomplete="off">
         <div class="err" data-err hidden></div>
-        <div class="row"><button class="btn primary" type="submit">Salva segnalazione</button><button class="btn" type="button" id="ingClose">Chiudi</button></div>
+        <div class="row"><button class="btn primary" type="submit">Salva segnalazione</button></div>
       </form>
       <div id="ingList" class="wrap" style="padding:0"></div>
+      </div></details>
     </section>
 
     <section class="card" aria-label="Scelta del quartiere">
@@ -314,6 +330,12 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
     <div class="note">Qui restano tutte le PEC che segni come inviate, anche se poi elimini il problema.</div>
     <div class="row"><button class="btn sm" id="btnStorCopy">Copia elenco</button><button class="btn sm" id="btnExp">Esporta backup</button><label class="btn sm filebtn">Importa backup<input class="fileinp" type="file" id="inImp" accept=".json,application/json"></label></div>
     <div id="storList" class="wrap" style="padding:0"></div>
+  </main>
+
+  <main id="viewCall" class="wrap" style="padding:0" hidden>
+    <div class="note">Qui si registrano le chiamate che fai dal pulsante "Chiama": a chi e a che ora.</div>
+    <div class="row"><button class="btn sm" id="callCopy">Copia elenco</button><button class="btn sm" id="callClear">Svuota</button></div>
+    <div id="callList" class="wrap" style="padding:0"></div>
   </main>
 </div>
 
@@ -519,6 +541,14 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
     catch (e) { cb([]); }
   }
   function loadPhotos() {
+    S.history.forEach(function (h) {
+      if (h.kind !== "ing" || !h.foto || PHOTOS[h.id]) return;
+      dbGet(h.id, function (files) {
+        if (!files.length) return;
+        PHOTOS[h.id] = files.map(function (f) { try { return URL.createObjectURL(f); } catch (x) { return null; } }).filter(Boolean);
+        renderIng();
+      });
+    });
     S.problems.forEach(function (p) {
       if (!p.photos || FILES[p.id]) return;
       dbGet(p.id, function (files) {
@@ -558,7 +588,10 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
 
   /* ---------- Tabs ---------- */
   function showTab(name) {
-    if (name !== "problemi" && name !== "storico" && name !== "segnala") name = "mappa";
+    if (name !== "problemi" && name !== "storico" && name !== "segnala" && name !== "chiamate") name = "mappa";
+    $("viewCall").hidden = name !== "chiamate";
+    $("tabCall").setAttribute("aria-selected", String(name === "chiamate"));
+    if (name === "chiamate") renderCalls();
     $("viewSegnala").hidden = name !== "segnala";
     $("tabSegn").setAttribute("aria-selected", String(name === "segnala"));
     if (name === "segnala") qrFill(); else $("hTitle").textContent = CUR.nome;
@@ -998,14 +1031,14 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
     return Math.round(d / list.length * 100) + "% riusciti (" + d + "/" + list.length + ")";
   }
   function renderIng() {
-    var card = $("ingCard"); card.hidden = !S.ingOpen;
-    if (!S.ingOpen) return;
+    $("ingCard").hidden = false;
+    $("ingCall").href = "tel:" + telDigits(numTel(NUMERI[0]));
     var ing = S.history.filter(function (h) { return h.kind === "ing"; }).sort(function (a, b) { return b.ts - a.ts; });
     $("ingTel").textContent = numTel(NUMERI[0]);
     $("ingPct").textContent = pctTxt(ing);
     $("ingList").innerHTML = ing.length ? ing.map(function (h) {
       return '<div class="voce"><div class="voce-head"><div class="voce-name"><span class="sem' + (h.done ? " ok" : "") + '" role="img" aria-label="' + (h.done ? "Ritirato" : "Ancora da ritirare") + '"></span> <strong>' + esc(h.luogo) + '</strong> (Ingombranti)' +
-        '<div class="meta">' + esc(h.cosa || "") + (h.num ? " · n. " + esc(h.num) : "") + " · " + fmtTs(h.ts) + '</div></div>' +
+        '<div class="thumbs">' + (PHOTOS[h.id] || []).map(function (u) { return '<img src="' + u + '" alt="Foto ingombrante">'; }).join("") + '</div><div class="meta">' + esc(h.cosa || "") + (h.num ? " · n. " + esc(h.num) : "") + " · " + fmtTs(h.ts) + '</div></div>' +
         '<button class="btn sm" data-ingdone="' + h.id + '">' + (h.done ? "Riapri" : "Ritirato") + '</button></div></div>';
     }).join("") : '<div class="meta">Nessuna segnalazione ingombranti.</div>';
   }
@@ -1014,17 +1047,19 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
     var h = S.history.filter(function (x) { return x.id === b.getAttribute("data-ingdone"); })[0]; if (!h) return;
     h.done = !h.done; h.doneTs = h.done ? Date.now() : null; save(); renderStorico();
   });
-  $("ingClose").addEventListener("click", function () { S.ingOpen = false; save(); renderIng(); });
+  $("ingCall").addEventListener("click", function () { logCall("ing"); });
   $("ingForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var f = e.target, via = f.via.value.trim(), err = f.querySelector("[data-err]");
     if (!via) { err.hidden = false; err.textContent = "Scrivi la via e il civico."; return; }
     err.hidden = true;
     var cosa = f.cosa.value.trim(), num = f.num.value.trim();
-    S.history.push({ id: "h" + Date.now(), kind: "ing", ts: Date.now(), tipo: "Ingombranti ASIA", luogo: via, area: "", grav: "media", foto: 0, cosa: cosa, num: num, done: false,
+    var hid = "h" + Date.now(), hasF = !!ingFile;
+    if (hasF) { dbPut(hid, [ingFile]); try { PHOTOS[hid] = [URL.createObjectURL(ingFile)]; } catch (x) {} ingFile = null; $("ingThumb").innerHTML = ""; }
+    S.history.push({ id: hid, kind: "ing", ts: Date.now(), tipo: "Ingombranti ASIA", luogo: via, area: "", grav: "media", foto: hasF ? 1 : 0, cosa: cosa, num: num, done: false,
       to: numTel(NUMERI[0]), cc: "", oggetto: "Ritiro ingombranti – " + via,
       corpo: "Ritiro ingombranti ASIA\nLuogo: " + via + "\nCosa: " + (cosa || "—") + "\nNumero prenotazione: " + (num || "—") + "\nData chiamata: " + fmtTs(Date.now()) });
-    f.reset(); save(); renderStorico();
+    f.reset(); $("ingInfo").textContent = ""; $("ingPos").textContent = ""; save(); renderStorico();
   });
 
   /* ---------- Storico ---------- */
@@ -1106,12 +1141,13 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
     { id: "ing", nome: "Ingombranti · ASIA", tel: "800 16 10 10", edit: true },
     { id: "pl", nome: "Polizia Locale", tel: "081 7957111", edit: true },
     { id: "113", nome: "Pronto intervento · 113", tel: "113", edit: false, emerg: true },
-    { id: "118", nome: "Ambulanza · 118", tel: "118", edit: false, emerg: true }
+    { id: "118", nome: "Ambulanza · 118", tel: "118", edit: false, emerg: true },
+    { id: "115", nome: "Vigili del fuoco · 115", tel: "115", edit: false, emerg: true }
   ];
   var editingNum = null;
   function numTel(n) { return (S.tel && S.tel[n.id]) || n.tel; }
   function renderNumeri() {
-    $("numeri").innerHTML = NUMERI.map(function (n) {
+    $("numeri").innerHTML = NUMERI.filter(function (n) { return n.id !== "ing"; }).map(function (n) {
       var t = numTel(n);
       if (editingNum === n.id) {
         return '<form class="numrow" data-num="' + n.id + '"><div class="numtxt"><div class="numlbl">' + esc(n.nome) + '</div>' +
@@ -1124,10 +1160,60 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
         (n.edit ? '<button class="btn" type="button" data-numedit="' + n.id + '" aria-label="Cambia numero di ' + esc(n.nome) + '">Cambia</button>' : "") + '</div></div>';
     }).join("");
   }
+  function renderCalls() {
+    var cs = (S.calls || []).slice().sort(function (a, b) { return b.ts - a.ts; });
+    $("callCount").textContent = cs.length ? "(" + cs.length + ")" : "";
+    $("callCopy").hidden = $("callClear").hidden = !cs.length;
+    $("callList").innerHTML = cs.length ? cs.map(function (c) {
+      return '<div class="card"><div class="row"><strong>' + esc(c.nome) + '</strong><span class="pct">' + esc(fmtTs(c.ts)) + '</span></div><div class="meta">' + esc(c.tel) + '</div>' + (c.motivo ? '<div>📝 ' + esc(c.motivo) + '</div>' : "") + (c.luogo ? '<div class="meta">📍 ' + (c.lat != null ? '<a href="https://www.openstreetmap.org/?mlat=' + c.lat + '&mlon=' + c.lon + '#map=18/' + c.lat + '/' + c.lon + '" target="_blank" rel="noopener">' + esc(c.luogo) + '</a>' : esc(c.luogo)) + '</div>' : "") + '</div>';
+    }).join("") : '<div class="card empty">Nessuna chiamata registrata. Quando premi "Chiama" compare qui.</div>';
+  }
+  var cLuogo = "", cLat = null, cLon = null;
+  async function cPos(lat, lon, acc) {
+    cLat = lat; cLon = lon; cLuogo = lat.toFixed(5) + ", " + lon.toFixed(5);
+    var base = "📍 " + cLuogo + (acc ? " (±" + Math.round(acc) + " m)" : "");
+    $("cPos").textContent = base + " · cerco la via...";
+    try {
+      var r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=19&accept-language=it&lat=" + lat + "&lon=" + lon);
+      var a = (await r.json()).address || {};
+      var road = a.road || a.pedestrian || a.footway || a.path || "";
+      if (road) { cLuogo = road + (a.house_number ? " " + a.house_number : ""); }
+      $("cPos").textContent = base + (road ? " · " + cLuogo : " · via non trovata");
+    } catch (e) { $("cPos").textContent = base + " · via non trovata"; }
+  }
+  $("cGps").addEventListener("click", function () {
+    if (!navigator.geolocation) { $("cPos").textContent = "GPS non disponibile."; return; }
+    $("cPos").textContent = "Rilevo la posizione, resta fermo qualche secondo...";
+    var best = null, id = null, done = false;
+    function fine() {
+      if (done) return; done = true; try { navigator.geolocation.clearWatch(id); } catch (x) {}
+      if (best) cPos(best.latitude, best.longitude, best.accuracy); else $("cPos").textContent = "GPS non disponibile.";
+    }
+    setTimeout(fine, 10000);
+    id = navigator.geolocation.watchPosition(function (p) {
+      if (!best || p.coords.accuracy < best.accuracy) best = p.coords;
+      if (best.accuracy <= 15) fine();
+    }, function () { fine(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+  });
+  function logCall(id) {
+    var n = NUMERI.filter(function (x) { return x.id === id; })[0]; if (!n) return;
+    if (!S.calls) S.calls = [];
+    var c = { ts: Date.now(), nome: n.nome, tel: numTel(n) };
+    if (id === "ing") { var f = $("ingForm"); c.motivo = f.cosa.value.trim(); c.luogo = f.via.value.trim(); }
+    else { c.motivo = $("cMotivo").value.trim(); c.luogo = cLuogo; c.lat = cLat; c.lon = cLon; $("cMotivo").value = ""; }
+    S.calls.push(c);
+    save(); renderCalls();
+  }
+  $("callCopy").addEventListener("click", function () {
+    var t = (S.calls || []).slice().sort(function (a, b) { return b.ts - a.ts; }).map(function (c) { return fmtTs(c.ts) + " – " + c.nome + " (" + c.tel + ")" + (c.motivo ? " – " + c.motivo : "") + (c.luogo ? " – " + c.luogo : ""); }).join("\n");
+    try { navigator.clipboard.writeText(t); flash($("callCopy"), "Copiato ✓"); } catch (e) {}
+  });
+  $("callClear").addEventListener("click", function () {
+    if (confirm("Cancellare tutto lo storico delle chiamate?")) { S.calls = []; save(); renderCalls(); }
+  });
   $("numeri").addEventListener("click", function (e) {
     var c = e.target.closest("[data-call]");
-    if (c && c.getAttribute("data-call") === "ing") { S.ingOpen = true; save(); renderIng(); return; }
-    if (e.target.closest("[data-ingopen]")) { S.ingOpen = true; save(); renderIng(); try { $("ingCard").scrollIntoView({ block: "start" }); } catch (x) {} return; }
+    if (c) logCall(c.getAttribute("data-call"));
     var b = e.target.closest("[data-numedit]"); if (!b) return;
     editingNum = b.getAttribute("data-numedit"); renderNumeri();
     var i = $("numeri").querySelector("input"); if (i) i.focus();
@@ -1514,6 +1600,82 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
   $("qrClear").addEventListener("click", function () { qrFiles = []; qrUltimoScatto = []; $("qrSalva").hidden = true; qrThumbs(); qrSet("Nessuna foto aggiunta."); });
   $("qrAI").addEventListener("click", qrRun);
   var qrWatch = null;
+  var ING_LABELS = [
+    "un divano", "una poltrona o sedia", "un materasso", "un letto o rete del letto", "un frigorifero", "una lavatrice",
+    "un forno o cucina a gas", "un televisore o monitor", "un armadio o mobile", "un tavolo", "una porta o infissi",
+    "un water, lavandino o sanitari", "una bicicletta", "elettrodomestici vari", "scatoloni e masserizie", "una pila di mobili vecchi"
+  ];
+  var ING_NOMI = ["Divano", "Poltrona/sedia", "Materasso", "Letto/rete", "Frigorifero", "Lavatrice", "Forno/cucina", "TV/monitor", "Armadio/mobile", "Tavolo", "Porta/infissi", "Sanitari", "Bicicletta", "Elettrodomestici", "Scatoloni/masserizie", "Mobili vecchi"];
+  var ingFile = null;
+  function ingSet(t) { $("ingInfo").textContent = t; }
+  async function ingRun(file) {
+    var key = ""; try { key = localStorage.getItem(qrKeyName) || ""; } catch (e) {}
+    var url = await qrSmall(file);
+    if (key) {
+      ingSet("🔍 Riconosco l'ingombrante...");
+      var r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+        body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 100, messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: url.split(",")[1] } },
+          { type: "text", text: "Rifiuto ingombrante da far ritirare. Rispondi SOLO con un elenco breve in italiano degli oggetti visibili (es. 'divano, materasso'), senza altro." }
+        ] }] })
+      });
+      var j = await r.json(); if (j.error) throw new Error(j.error.message);
+      return { cosa: j.content[0].text.trim().replace(/\.$/, ""), pct: null };
+    }
+    ingSet("⏳ Carico il modello (solo la prima volta, può richiedere un minuto)...");
+    if (!qrClf) qrClf = import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3").then(function (m) { return m.pipeline("zero-shot-image-classification", "Xenova/clip-vit-base-patch32"); });
+    var clf; try { clf = await qrClf; } catch (e) { qrClf = null; throw e; }
+    ingSet("🔍 Riconosco l'ingombrante...");
+    var out = await clf(url, ING_LABELS, { hypothesis_template: "a photo of {}" });
+    var i = ING_LABELS.indexOf(out[0].label);
+    return { cosa: ING_NOMI[i] || out[0].label, pct: Math.round(out[0].score * 100) };
+  }
+  async function ingFoto(file) {
+    ingSet("⏳ Preparo la foto...");
+    var buf = null, gps = null;
+    try { buf = await file.arrayBuffer(); gps = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name) ? heicGps(buf) : exifGps(buf); } catch (e) {}
+    try { file = await qrNormalize(file); } catch (e) {}
+    ingFile = file;
+    try { $("ingThumb").innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt="Foto allegata">'; } catch (e) {}
+    if (gps) ingPos(gps[0], gps[1], "foto", 0);
+    try {
+      var res = await ingRun(file);
+      var f = $("ingForm").cosa;
+      if (!f.value.trim()) f.value = res.cosa.toLowerCase();
+      ingSet("✅ " + (res.pct != null ? "Probabile: " : "Riconosciuto: ") + res.cosa + (res.pct != null ? " (" + res.pct + "%)" : "") + ". Controlla e correggi.");
+    } catch (e) { ingSet("Non riesco a riconoscere la foto: " + e.message + ". Scrivi a mano cosa c'è."); }
+  }
+  async function ingPos(lat, lon, fonte, acc) {
+    var f = $("ingForm"), base = "📍 " + lat.toFixed(5) + ", " + lon.toFixed(5) + " (" + fonte + (acc ? ", ±" + Math.round(acc) + " m" : "") + ")";
+    $("ingPos").textContent = base + " · cerco la via...";
+    try {
+      var r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=19&accept-language=it&lat=" + lat + "&lon=" + lon);
+      var a = (await r.json()).address || {};
+      var road = a.road || a.pedestrian || a.footway || a.path || "", civ = a.house_number || "", approx = false;
+      if (road && !civ) { var cv = await qrCivicoVicino(lat, lon, road); if (cv) { civ = cv.civ; approx = cv.approx; } }
+      if (road) f.via.value = road + (civ ? " " + civ : "");
+      $("ingPos").textContent = base + (road ? " · " + road + (civ ? " " + civ + (approx ? " (civico approssimato: controllalo)" : "") : " · civico non trovato, aggiungilo") : " · via non trovata, scrivila.");
+    } catch (e) { $("ingPos").textContent = base + " · indirizzo non trovato, scrivi la via."; }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".ingFoto"), function (inp) {
+    inp.addEventListener("change", function (e) { var fl = e.target.files[0]; e.target.value = ""; if (fl) ingFoto(fl); });
+  });
+  $("ingGps").addEventListener("click", function () {
+    if (!navigator.geolocation) { $("ingPos").textContent = "GPS non disponibile."; return; }
+    $("ingPos").textContent = "Rilevo la posizione, resta fermo qualche secondo...";
+    var best = null, id = null, done = false;
+    function fine() {
+      if (done) return; done = true; try { navigator.geolocation.clearWatch(id); } catch (x) {}
+      if (best) ingPos(best.latitude, best.longitude, "GPS", best.accuracy); else $("ingPos").textContent = "GPS non disponibile. Scrivi la via a mano.";
+    }
+    setTimeout(fine, 10000);
+    id = navigator.geolocation.watchPosition(function (p) {
+      if (!best || p.coords.accuracy < best.accuracy) best = p.coords;
+      if (best.accuracy <= 15) fine();
+    }, function () { fine(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+  });
   $("qrGps").addEventListener("click", function () {
     if (!navigator.geolocation) { $("qrPos").textContent = "GPS non disponibile in questa pagina."; return; }
     if (qrWatch != null) { try { navigator.geolocation.clearWatch(qrWatch); } catch (x) {} qrWatch = null; }
@@ -1586,6 +1748,7 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
   renderChecklist();
   renderProblems();
   renderStorico();
+  renderCalls();
   renderEmails();
   dbOpen(loadPhotos);
   showTab(location.hash.replace("#", "") || "mappa");
