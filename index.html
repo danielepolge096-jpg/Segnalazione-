@@ -274,6 +274,7 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
           <button class="btn primary sm" id="gpsMapBtn" type="button">📍 Avvia GPS</button>
         </div>
       </div>
+      <label class="meta" style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><input type="checkbox" id="gpsAuto" checked> Cambia quartiere da solo quando cammino</label>
       <div id="gpsMap" role="img" aria-label="Mappa GPS con la tua posizione"></div>
       <div class="meta" id="gpsMapInfo">Tocca «Avvia GPS»: la mappa ti segue mentre cammini e disegna il percorso.</div>
     </section>
@@ -647,6 +648,39 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
     try { $("areaPanel").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
   }
   var MAPBUILT = false, progScroll = false, scrollTm = null;
+  /* Gancio per la mappa GPS: dato il nome della strada (o della zona) dove ti trovi, dice in che quartiere sei. */
+  var GEOIDX = null;
+  function geoNrm(t) {
+    return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\(.*?\)/g, " ").replace(/[^a-z0-9 ]/g, " ")
+      .replace(/\b(via|viale|piazza|piazzale|piazzetta|largo|corso|strada|traversa|cupa|rione|vicinale|di|del|della|dei|degli|delle|da|a|e|traverse|accessi|tratto|nord|sud)\b/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function geoIndex() {
+    if (GEOIDX) return GEOIDX;
+    GEOIDX = [];
+    QORD.forEach(function (k) {
+      QU[k].aree.forEach(function (a) {
+        (a.strade || []).forEach(function (st) {
+          var nm = geoNrm(st.indexOf("|") >= 0 ? st.split("|")[1] : st);
+          if (nm.length >= 4) GEOIDX.push({ k: k, n: nm });
+        });
+      });
+    });
+    return GEOIDX;
+  }
+  window.FIMGeo = {
+    quartiere: function (road, zona) {
+      var r = geoNrm(road), i, ix = geoIndex();
+      if (r.length >= 4) {
+        for (i = 0; i < ix.length; i++) if (ix[i].n === r) return ix[i].k;
+        for (i = 0; i < ix.length; i++) if (ix[i].n.indexOf(r) >= 0 || r.indexOf(ix[i].n) >= 0) return ix[i].k;
+      }
+      var z = String(zona || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      for (i = 0; i < QORD.length; i++) if (z && z.indexOf(QORD[i]) >= 0) return QORD[i];
+      return null;
+    },
+    nome: function (k) { return QU[k] ? QU[k].nome : k; },
+    vai: function (k) { if (QU[k] && CUR.id !== k) { setQ(k, false); return true; } return false; }
+  };
   function buildMap() {
     var strip = $("mapStrip"); strip.innerHTML = ""; ZONES = {};
     $("mapDots").innerHTML = QORD.map(function () { return "<i></i>"; }).join("");
@@ -2046,8 +2080,31 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
     } else { dot.setLatLng(ll); ring.setLatLng(ll); ring.setRadius(c.accuracy); }
     trail.setLatLngs(pts);
     if (first) { map.setView(ll, 17); first = false; } else if (follow) map.panTo(ll, { animate: true });
+    autoQ(ll);
     info("Ti seguo · precisione ±" + Math.round(c.accuracy) + " m" + (c.speed > 0.5 ? " · " + (c.speed * 3.6).toFixed(1) + " km/h" : ""));
   }
+  /* Riconoscimento automatico del quartiere: ogni tanto chiedo a OpenStreetMap la strada dove sei e la confronto con le strade delle aree. */
+  var lastLookup = null, lastT = 0, busy = false;
+  function dist(a, b) { var R = 6371000, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r, x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return 2 * R * Math.asin(Math.sqrt(x)); }
+  function autoQ(ll) {
+    if (!$("gpsAuto").checked || busy || !window.FIMGeo) return;
+    var now = Date.now();
+    if (lastLookup && (dist(lastLookup, ll) < 40 || now - lastT < 15000)) return;
+    busy = true; lastLookup = ll; lastT = now;
+    fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=17&accept-language=it&lat=" + ll[0] + "&lon=" + ll[1])
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var a = (d && d.address) || {};
+        var road = a.road || a.pedestrian || a.footway || a.path || "";
+        var zona = [a.suburb, a.neighbourhood, a.city_district, a.quarter].join(" ");
+        var k = window.FIMGeo.quartiere(road, zona);
+        if (k && window.FIMGeo.vai(k)) info("Sei a " + window.FIMGeo.nome(k) + (road ? " · " + road : "") + " — quartiere cambiato.");
+      })
+      .catch(function () {})
+      .then(function () { busy = false; });
+  }
+  try { var sv = localStorage.getItem("gpsAuto"); if (sv === "0") $("gpsAuto").checked = false; } catch (e) {}
+  $("gpsAuto").addEventListener("change", function () { try { localStorage.setItem("gpsAuto", this.checked ? "1" : "0"); } catch (e) {} if (this.checked) lastLookup = null; });
   function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { lock = l; }, function () {}); } catch (e) {} }
   function start() {
     if (!init()) return;
