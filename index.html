@@ -215,7 +215,7 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
 <body>
 <script>window.onerror=function(m,s,l){var d=document.createElement("div");d.style.cssText="background:#b3261e;color:#fff;padding:10px;font:14px sans-serif";d.textContent="Errore: "+m+" (riga "+l+")";document.body.insertBefore(d,document.body.firstChild);};</script>
 <noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
-<div id="ver">versione 15</div>
+<div id="ver">versione 16</div>
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
@@ -669,10 +669,17 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
   }
   window.FIMGeo = {
     quartiere: function (road, zona) {
-      var r = geoNrm(road), i, ix = geoIndex();
+      var r = geoNrm(road), i, ix = geoIndex(), hit;
+      /* Alcune strade (es. Via Diocleziano, Via Campegna) sono in più quartieri: se una è già quella aperta, resta lì. */
+      function pick(test) {
+        var ks = [];
+        for (var j = 0; j < ix.length; j++) if (test(ix[j].n) && ks.indexOf(ix[j].k) < 0) ks.push(ix[j].k);
+        return ks.length ? (ks.indexOf(CUR.id) >= 0 ? CUR.id : ks[0]) : null;
+      }
       if (r.length >= 4) {
-        for (i = 0; i < ix.length; i++) if (ix[i].n === r) return ix[i].k;
-        for (i = 0; i < ix.length; i++) if (ix[i].n.indexOf(r) >= 0 || r.indexOf(ix[i].n) >= 0) return ix[i].k;
+        hit = pick(function (n) { return n === r; });
+        if (!hit) hit = pick(function (n) { return n.indexOf(r) >= 0 || r.indexOf(n) >= 0; });
+        if (hit) return hit;
       }
       var z = String(zona || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       for (i = 0; i < QORD.length; i++) if (z && z.indexOf(QORD[i]) >= 0) return QORD[i];
