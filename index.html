@@ -343,7 +343,7 @@ try {
 } catch (e) {}
 </script>
 <noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
-<div id="ver">versione 21.2</div>
+<div id="ver">versione 21.3</div>
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
@@ -2674,6 +2674,131 @@ try {
   new MutationObserver(fxSync).observe(sh, { attributes: true, attributeFilter: ["hidden"] });
   new MutationObserver(fxSync).observe(st, { attributes: true, attributeFilter: ["class"] });
   window.addEventListener("resize", fit); fit(); fxSync();
+})();
+</script>
+<script>
+/* v21.3 – Audio del radar dello scanner 3D: impulsi elettronici sincronizzati con le animazioni CSS esistenti (sweep, onde, laser).
+   Nessuna modifica a grafica, GPS, mappe o dati: legge soltanto lo stato dello scanner e produce suoni sintetizzati (Web Audio, nessun file esterno).
+   Suona solo mentre la scansione e' in corso; rispetta il pulsante 🔔/🔕 dei suoni; parte solo dopo un tocco dell'utente (regola Android/Chrome). */
+(function () {
+  var st = document.getElementById("scStage"), sh = document.getElementById("scanSheet");
+  if (!st || !sh) return;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  var ctx = null, out = null, raf = 0, wasOn = false, lastTap = 0, lastTry = 0, t0 = 0, em = null, lastBp = null, bpDir = 0, scanStart = 0;
+  var HORIZON = 0.1;   /* anticipo (s) con cui programmo l'impulso prima dell'istante visivo */
+
+  function sndOn() { try { return localStorage.getItem("snd") !== "0"; } catch (e) { return true; } }
+
+  /* ---- Attivazione audio (Android/Chrome/Safari): il contesto nasce e si sblocca solo dentro un gesto dell'utente ---- */
+  function ensure() {
+    try {
+      if (!ctx) {
+        ctx = new AC();
+        var lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 6000;
+        var comp = ctx.createDynamicsCompressor();
+        out = ctx.createGain(); out.gain.value = 0.7;
+        out.connect(lp); lp.connect(comp); comp.connect(ctx.destination);
+      }
+      if (ctx.state !== "running" && ctx.resume) { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
+      return ctx;
+    } catch (e) { return null; }
+  }
+  function unlock() {
+    if (!ensure()) return;
+    try { var b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) {}
+    if (ctx.state === "running") { ["pointerup", "touchend", "click", "keydown"].forEach(function (ev) { document.removeEventListener(ev, unlock, true); }); }
+  }
+  ["pointerup", "touchend", "click", "keydown"].forEach(function (ev) { document.addEventListener(ev, unlock, true); });
+  /* segno l'ultimo tocco: i micro-segnali del radar si fanno da parte quando suona un altro effetto dell'app */
+  document.addEventListener("click", function () { lastTap = performance.now(); }, true);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { if (ctx && ctx.state !== "running") ensure(); sync(); } });
+  window.addEventListener("pagehide", function () { stopLoop(); });
+
+  /* ---- Suoni sintetizzati (tutti brevi e a basso volume) ---- */
+  function ping(t, f0, f1, d, vol, type) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + d * 0.85);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.03);
+  }
+  function sweepPing(t) { ping(t, 1500, 980, 0.34, 0.05, "sine"); ping(t, 3000, 1960, 0.12, 0.011, "sine"); }   /* "ping" del radar a ogni giro */
+  function ringTick(t) { if (performance.now() - lastTap < 180) return; ping(t, 2300, 2300, 0.045, 0.013, "triangle"); }  /* tick a ogni onda */
+  function laserBlip(t, up) { if (performance.now() - lastTap < 180) return; ping(t, up ? 700 : 540, up ? 1050 : 400, 0.09, 0.028, "triangle"); } /* blip del laser */
+  function powerUp(t) { ping(t, 300, 1800, 0.28, 0.03, "sawtooth"); ping(t + 0.05, 600, 2400, 0.22, 0.012, "sine"); }   /* avvio scanner */
+  function lockOn(t) { ping(t, 880, 880, 0.12, 0.04, "sine"); ping(t + 0.13, 1320, 1320, 0.22, 0.04, "sine"); }       /* punto acquisito */
+
+  /* ---- Sincronizzazione con le animazioni CSS esistenti (Web Animations API); se non disponibili, orologio interno con gli stessi tempi ---- */
+  function cssAnim(el, name) {
+    try { var a = el.getAnimations ? el.getAnimations() : []; for (var i = 0; i < a.length; i++) { if (a[i].animationName === name) return a[i]; } } catch (e) {}
+    return null;
+  }
+  function buildEmitters() {
+    var list = [], sw = st.querySelector(".sweep"), rg = st.querySelectorAll(".ring"), i;
+    if (sw) list.push({ el: sw, name: "scSpin", dur: 2.2, delay: 0, fn: sweepPing, id: -9, a: null });
+    for (i = 0; i < rg.length; i++) list.push({ el: rg[i], name: "scRing", dur: 2.1, delay: [0, 0.7, 1.4][i] || 0, fn: ringTick, id: -9, a: null });
+    return list;
+  }
+  function secToNext(e, now) {   /* secondi al prossimo inizio di ciclo + indice di quel ciclo */
+    var a = e.a, dur = e.dur, delay = e.delay, ct;
+    if (a && a.effect && a.effect.getTiming) {
+      try { var tm = a.effect.getTiming(); if (tm.duration) dur = tm.duration / 1000; delay = (tm.delay || 0) / 1000; } catch (x) {}
+    }
+    if (a && typeof a.currentTime === "number" && a.playState === "running") ct = a.currentTime / 1000;
+    else ct = (now - t0) / 1000;
+    var t = ct - delay;
+    return { rem: t < 0 ? -t : dur - (t % dur), id: Math.floor(t / dur) + 1 };
+  }
+
+  function active() {
+    return !sh.hidden && !st.classList.contains("done") && sh.classList.contains("fx-scan") && !document.hidden && sndOn();
+  }
+
+  function frame(now) {
+    raf = 0;
+    if (!active()) { sync(); return; }
+    if (ctx && ctx.state !== "running") {            /* Android: contesto sospeso → riprovo ogni secondo, senza accumulare suoni */
+      if (now - lastTry > 1000) { lastTry = now; ensure(); }
+    } else if (ctx) {
+      var i, e, n, T = ctx.currentTime;
+      for (i = 0; i < em.length; i++) {
+        e = em[i];
+        if (!e.a || e.a.playState === "finished" || now - (e.chk || 0) > 600) { e.a = cssAnim(e.el, e.name); e.chk = now; }
+        n = secToNext(e, now);
+        if (n.rem < HORIZON && e.id !== n.id) { e.id = n.id; e.fn(T + n.rem); }
+      }
+      /* laser: un blip ogni volta che attraversa il centro, in salita e in discesa */
+      var bp = parseFloat(st.style.getPropertyValue("--bp"));
+      if (!isNaN(bp)) {
+        if (lastBp !== null) {
+          if (lastBp < 0.5 && bp >= 0.5) laserBlip(T, true);
+          else if (lastBp > 0.5 && bp <= 0.5) laserBlip(T, false);
+        }
+        lastBp = bp;
+      }
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+
+  function sync() {
+    var on = active();
+    if (on && !wasOn) {                    /* la scansione parte */
+      wasOn = true; t0 = performance.now(); scanStart = t0; lastBp = null; em = buildEmitters();
+      if (ensure() && ctx.state === "running") powerUp(ctx.currentTime + 0.15);
+      stopLoop(); raf = requestAnimationFrame(frame);
+    } else if (!on && wasOn) {             /* la scansione finisce o viene chiusa */
+      wasOn = false; stopLoop();
+      if (!sh.hidden && st.classList.contains("done") && sndOn() && ctx && ctx.state === "running" && performance.now() - scanStart > 600) lockOn(ctx.currentTime + 0.05);
+    }
+  }
+  new MutationObserver(sync).observe(sh, { attributes: true, attributeFilter: ["hidden", "class"] });
+  new MutationObserver(sync).observe(st, { attributes: true, attributeFilter: ["class"] });
+  sync();
 })();
 </script>
 </body>
