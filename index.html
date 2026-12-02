@@ -343,7 +343,7 @@ try {
 } catch (e) {}
 </script>
 <noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
-<div id="ver">versione 21.7</div>
+<div id="ver">versione 21.8</div>
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
@@ -2181,7 +2181,29 @@ try {
       }
       return { d: d, a: a, via: via, certain: certain, alts: alts, civ: civ, civSure: civSure, loc: loc, tv: tv, nroad: nroad, acc: acc, hasData: !!d || list.length > 0 };
     }
-    window.FIMAddr = { resolve: resolveAddr };
+    var _cache = null;   /* v21.8 – stesso risultato riusato tra scanner, vista 3D e scheda (stesse coordinate, 3 min): niente attese né richieste doppie */
+    function resolveCached(lat, lon) {
+      var now = Date.now();
+      if (_cache && Math.abs(_cache.lat - lat) < 1e-6 && Math.abs(_cache.lon - lon) < 1e-6 && now - _cache.t < 180000) return _cache.p;
+      var e = { lat: lat, lon: lon, t: now, done: false };
+      e.p = resolveAddr(lat, lon).then(function (r) { e.done = true; if (!r.hasData && _cache === e) _cache = null; return r; }, function (er) { if (_cache === e) _cache = null; throw er; });
+      _cache = e; return e.p;
+    }
+    function cacheReady(lat, lon) { return !!(_cache && _cache.done && Math.abs(_cache.lat - lat) < 1e-6 && Math.abs(_cache.lon - lon) < 1e-6 && Date.now() - _cache.t < 180000); }
+    window.FIMAddr = { resolve: resolveCached };
+    /* v21.8 – Scanner originale di Fuorigrotta (foto, radar, suoni) tenuto aperto per almeno `ms` millisecondi REALI, misurati da quando l'effetto a schermo intero è davvero a video. Poi chiama done(). */
+    function hold(lat, lon, ms, done) {
+      var my = ++gen; cur = { lat: lat, lon: lon };
+      $("scBody").hidden = true; $("scDone").hidden = true; $("scStage").style.display = ""; $("scStage").classList.remove("done"); $("scStatus").textContent = "Scansione del punto…";
+      sh.hidden = false; document.body.classList.add("scan-lock");
+      resolveCached(lat, lon).catch(function () {});   /* intanto cerco l'indirizzo, senza mostrare nulla */
+      var t0 = null, t00 = performance.now(), iv = setInterval(function () {
+        if (my !== gen) { clearInterval(iv); return; }   /* l'utente ha chiuso lo scanner: il flusso si ferma */
+        var n = performance.now();
+        if (t0 === null) { if (sh.classList.contains("fx-scan") || n - t00 > 1500) t0 = n; else return; }
+        if (n - t0 >= ms) { clearInterval(iv); done(); }
+      }, 50);
+    }
     var addrOk = true;
     function needConfirm(on) { addrOk = !on; $("scConfRow").hidden = !on; }
     function drawVie(list) {
@@ -2195,15 +2217,16 @@ try {
         row.appendChild(b);
       });
     }
-    function open(lat, lon) {
-      var my = ++gen; cur = { lat: lat, lon: lon }; voce = null; macroIdx = -1; files = []; lastId = null;
+    function open(lat, lon, opts) {
+      var fast = !!(opts && opts.fast), my = ++gen; cur = { lat: lat, lon: lon }; voce = null; macroIdx = -1; files = []; lastId = null;
       $("scThumbs").innerHTML = ""; $("scAltro").value = ""; tipoLbl(); try { $("scKey").value = localStorage.getItem(qrKeyName) || ""; } catch (e) {} info("Scatta una foto: l'app riconosce il tipo di problema da sola. Se sbaglia, correggi tu qui sotto."); $("scNota").value = ""; $("scErr").hidden = true; $("scVie").innerHTML = ""; $("scCivMsg").textContent = ""; $("scQuart").value = ""; needConfirm(false);
       Array.prototype.forEach.call(sh.querySelectorAll('input[name="scgrav"]'), function (r) { r.checked = r.value === "media"; r.parentNode.classList.toggle("on", r.value === "media"); });
       drawMacro(); drawVoci();
       $("scBody").hidden = true; $("scDone").hidden = true; $("scStage").classList.remove("done"); $("scStatus").textContent = "Scansione del punto…";
+      if (fast && cacheReady(lat, lon)) $("scStage").classList.add("done");   /* v21.8: dati già pronti dopo lo scanner 3D → direttamente la scheda di segnalazione, senza rifare la scansione */
       sh.hidden = false; document.body.classList.add("scan-lock");
-      var minT = new Promise(function (r) { setTimeout(r, 1700); });
-      Promise.all([resolveAddr(lat, lon), minT]).then(function (res) {
+      var minT = fast ? Promise.resolve() : new Promise(function (r) { setTimeout(r, 1700); });
+      Promise.all([resolveCached(lat, lon), minT]).then(function (res) {
         if (my !== gen) return;
         var R = res[0], via = R.via, tv = null, pk = window.FIMAddrPick, fromPick = false;
         if (pk && pk.via && dist(lat, lon, pk.lat, pk.lon) < 30) { via = pk.via; fromPick = true; }   /* strada scelta dall'utente nella vista 3D */
@@ -2329,8 +2352,8 @@ try {
     $("sdGo").addEventListener("click", function () { close(); showTab("problemi"); });
     $("sdClose").addEventListener("click", close);
     var _open = open;
-    open = function (la, lo) { $("scStage").style.display = ""; _open(la, lo); };
-    return { open: function (la, lo) { open(la, lo); }, close: close };
+    open = function (la, lo, o) { $("scStage").style.display = ""; _open(la, lo, o); };
+    return { open: function (la, lo, o) { open(la, lo, o); }, close: close, hold: hold };
   })();
 
   /* ---------- Backup dati ---------- */
@@ -2611,14 +2634,14 @@ try {
     if (!gpsMk) {
       ring = L.circle(ll, { radius: c.accuracy, color: "#e0201b", weight: 1, fillColor: "#e0201b", fillOpacity: 0.10, interactive: false });
       gpsMk = L.marker(ll, { pane: "gpsPane", icon: L.divIcon({ className: "meDot", html: '<span class="mePulse"></span><span class="meCore"></span>', iconSize: [36, 36], iconAnchor: [18, 18] }), keyboard: false, zIndexOffset: 10000, title: "La tua posizione" });
-      gpsMk.on("click", function () { var q = window.FIMPos(); if (!q) return; var ox, oy; try { var rc = gpsMk.getElement().getBoundingClientRect(); ox = rc.left + rc.width / 2; oy = rc.top + rc.height / 2; } catch (e) {} if (window.FIM3D && window.FIM3D.open(q[0], q[1], ox, oy)) return; if (window.FIMReport) window.FIMReport.open(q[0], q[1]); }); /* v21.7: il pallino rosso è il punto di partenza dell'immersione 3D */
+      gpsMk.on("click", function () { var q = window.FIMPos(); if (!q) return; var ox, oy; try { var rc = gpsMk.getElement().getBoundingClientRect(); ox = rc.left + rc.width / 2; oy = rc.top + rc.height / 2; } catch (e) {} if (window.FIMFlow && window.FIMFlow.start(q[0], q[1], ox, oy)) return; if (window.FIM3D && window.FIM3D.open(q[0], q[1], ox, oy)) return; if (window.FIMReport) window.FIMReport.open(q[0], q[1]); }); /* v21.8: pallino rosso → scanner originale (foto ≥3 s) → immersione 3D → scansione → scheda di segnalazione */
       gpsGrp = L.layerGroup([ring, gpsMk]).addTo(map); /* unico gruppo GPS, indipendente dallo stile cartografico */
     } else { gpsMk.setLatLng(ll); ring.setLatLng(ll); ring.setRadius(c.accuracy); }
     if (gpsGrp && !map.hasLayer(gpsGrp)) gpsGrp.addTo(map);
     trail.setLatLngs(pts); casing.setLatLngs(pts);
     if (first) { map.setView(ll, 17); if (c.accuracy <= 150) first = false; } else if (follow) map.panTo(ll, { animate: true });
     autoQ(ll);
-    info("🔴 Tocca il pallino rosso per la mappa 3D e lo scanner · «Segnala da qui» per segnalare · precisione ±" + Math.round(c.accuracy) + " m" + (c.speed > 0.5 ? " · " + (c.speed * 3.6).toFixed(1) + " km/h" : ""));
+    info("🔴 Tocca il pallino rosso: scanner, mappa 3D e poi la segnalazione · precisione ±" + Math.round(c.accuracy) + " m" + (c.speed > 0.5 ? " · " + (c.speed * 3.6).toFixed(1) + " km/h" : ""));
   }
   /* Riconoscimento automatico del quartiere: ogni tanto chiedo a OpenStreetMap la strada dove sei e la confronto con le strade delle aree. */
   var lastLookup = null, lastT = 0, busy = false;
@@ -2713,7 +2736,7 @@ try {
 })();
 </script>
 <script>
-/* v21.7 – Audio del radar dello scanner 3D. Impulsi elettronici sincronizzati con le animazioni CSS (sweep, onde, laser).
+/* v21.8 – Audio del radar dello scanner 3D. Impulsi elettronici sincronizzati con le animazioni CSS (sweep, onde, laser).
    Nessuna modifica a grafica, GPS, mappe o dati: legge soltanto lo stato dello scanner.
    Percorso principale: traccia radar pre-calcolata (WAV generato nel codice, riprodotta come l'audio della canzone → massima compatibilita' Android).
    Percorso di riserva: sintesi Web Audio. Suona solo a scansione in corso, solo con 🔔 attivo, e solo dopo un tocco dell'utente. */
@@ -2920,13 +2943,28 @@ try {
   }
   new MutationObserver(sync).observe(sh, { attributes: true, attributeFilter: ["hidden", "class"] });
   new MutationObserver(sync).observe(st, { attributes: true, attributeFilter: ["class"] });
+  /* v21.8 – API per la vista 3D: riusa la stessa traccia radar (WAV) e lo stesso segnale finale già presenti. Nessuna modifica al comportamento esistente. */
+  window.FIMRadarAudio = {
+    start: function () {
+      if (!sndOn()) return Promise.resolve(false);
+      try {
+        if (!build()) return Promise.resolve(false);
+        A.muted = false; A.volume = 1; A.currentTime = 0; wavMode = true; var p = A.play();
+        return (p && p.then) ? p.then(function () { return true; }).catch(function () { wavMode = false; return false; }) : Promise.resolve(true);
+      } catch (e) { wavMode = false; return Promise.resolve(false); }
+    },
+    stop: function () { stopWav(); },
+    finish: function () { if (sndOn() && B) { try { B.muted = false; B.currentTime = 0; var p = B.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} } }
+  };
   sync();
 })();
 </script>
 <style>
-/* v21.7 – Immersione 3D cinematografica + scanner automatico (MapLibre GL + OpenFreeMap: gratuiti, senza chiavi API). Nessun pulsante di segnalazione in questa schermata. */
+/* v21.8 – Immersione 3D cinematografica + scanner automatico (MapLibre GL + OpenFreeMap: gratuiti, senza chiavi API). Nessun pulsante di segnalazione in questa schermata: a scansione finita si apre da sola la scheda di segnalazione (nessun invio automatico). */
 #g3d { position: fixed; inset: 0; z-index: 1800; background: #05060d; touch-action: none; overflow: hidden; --ox: 50vw; --oy: 50vh; }
 #g3d[hidden] { display: none; }
+#g3d:not([hidden]) { animation: g3dIn .6s ease-out; }
+@keyframes g3dIn { from { opacity: 0; } to { opacity: 1; } }
 body.g3d-open { overflow: hidden; overscroll-behavior: none; }
 #g3dRadar { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 1; transition: opacity 1.6s ease .5s;
   background: radial-gradient(circle at var(--ox) var(--oy), #2a0a3a 0%, #0a0514 55%, #05060d 100%); }
@@ -2980,7 +3018,7 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
   <div id="g3dMsg" hidden></div>
 </div>
 <script>
-/* v21.7 – Vista 3D della posizione GPS reale. Si apre toccando il pallino rosso del radar: il pallino è il punto di partenza dell'animazione, il radar si trasforma nella mappa 3D (MapLibre GL JS + OpenFreeMap,
+/* v21.8 – Vista 3D della posizione GPS reale. Si apre toccando il pallino rosso del radar: il pallino è il punto di partenza dell'animazione, il radar si trasforma nella mappa 3D (MapLibre GL JS + OpenFreeMap,
    edifici in rilievo, nessuna chiave API), la camera scende sulla posizione GPS e, all'arrivo, parte da solo lo scanner (canvas proiettato sulla mappa reale + suono). Qui NON c'è alcun pulsante di segnalazione:
    per segnalare si torna al radar e si usa il sistema già presente (window.FIMReport). */
 (function () {
@@ -2988,9 +3026,9 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
   var ROOT = $("g3d"); if (!ROOT) return;
   var ML_JS = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js", ML_CSS = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css";
   var STYLE = "https://tiles.openfreemap.org/styles/liberty";
-  var RMAX = 160, SCAN_MS = 12000, SWEEP_MS = 1700, PULSE_MS = 2400, VIEW = { zoom: 17.7, pitch: 65, bearing: -25 };
+  var RMAX = 160, SCAN_MS = 12000, SWEEP_MS = 2200, PULSE_MS = 2100, VIEW = { zoom: 17.7, pitch: 65, bearing: -25 };
   var map = null, pin = null, pulse = null, cur = null, poll = 0, pushed = false, addrGen = 0, lastLook = null, lastLookT = 0, libP = null, styleOk = false, guard = 0, landed = false, openGen = 0;
-  var scanning = false, scanT0 = 0, raf = 0, cv = null, cx = null, tiltTop = false, ocTimer = 0, landTimer = 0;
+  var autoT = 0, scanning = false, scanT0 = 0, raf = 0, cv = null, cx = null, tiltTop = false, ocTimer = 0, landTimer = 0;
   var rm = false; try { rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
 
   function msg(text, retry) {
@@ -3037,12 +3075,14 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
     for (k = 1; (t = k * PULSE_MS / 3000) < SCAN_MS / 1000 - 0.6; k++) beep(t0 + t, 2300, 2300, 0.07, 0.2, "triangle");
     beep(t0 + SCAN_MS / 1000 - 0.5, 880, 880, 0.16, 0.5, "sine"); beep(t0 + SCAN_MS / 1000 - 0.34, 1320, 1320, 0.3, 0.5, "sine");
   }
-  function soundStart() {
+  function soundOwn() {   /* riserva: sintesi propria, solo se la traccia radar già presente non può partire */
     if (!sndOn() || !AC) return; audioUnlock(); if (!ac) return;
-    var go = function () { if (ac.state === "running" && scanning) { soundStop(); try { soundPlan(); } catch (e) {} } };
+    var go = function () { if (ac.state === "running" && scanning) { stopOwn(); try { soundPlan(); } catch (e) {} } };
     if (ac.state === "running") go(); else { try { ac.resume().then(go).catch(function () {}); } catch (e) {} }
   }
-  function soundStop() { try { if (master) { master.gain.cancelScheduledValues(0); master.gain.setValueAtTime(0, ac.currentTime); var m = master; master = null; setTimeout(function () { try { m.disconnect(); } catch (e) {} }, 300); } } catch (e) {} }
+  function soundStart() { if (!sndOn()) return; var R = window.FIMRadarAudio; if (R) R.start().then(function (ok) { if (!ok && scanning) soundOwn(); }); else soundOwn(); }
+  function soundStop() { try { if (window.FIMRadarAudio) window.FIMRadarAudio.stop(); } catch (e) {} stopOwn(); }
+  function stopOwn() { try { if (master) { master.gain.cancelScheduledValues(0); master.gain.setValueAtTime(0, ac.currentTime); var m = master; master = null; setTimeout(function () { try { m.disconnect(); } catch (e) {} }, 300); } } catch (e) {} }
 
   /* ================= SCANNER (canvas proiettato con map.project: segue rotazione, inclinazione e zoom della mappa reale) ================= */
   function sizeCv() { if (!cv) return; var d = Math.min(window.devicePixelRatio || 1, 2), w = ROOT.clientWidth, h = ROOT.clientHeight; cv.width = Math.round(w * d); cv.height = Math.round(h * d); cx.setTransform(d, 0, 0, d, 0, 0); }
@@ -3090,7 +3130,7 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
   function startScan() {
     if (!map || !cur || !landed) return;
     if (!cv) { cv = $("g3dScan"); cx = cv.getContext("2d"); sizeCv(); }
-    cancelAnimationFrame(raf); scanning = true; scanT0 = performance.now(); raf = requestAnimationFrame(frame);
+    clearTimeout(autoT); cancelAnimationFrame(raf); scanning = true; scanT0 = performance.now(); raf = requestAnimationFrame(frame);
     $("g3dScanBtn").classList.add("on"); $("g3dScanBtn").textContent = "⏹️"; stat("🔴 Scansione in corso…"); soundStart();
   }
   function clearScan() { if (cx) cx.clearRect(0, 0, ROOT.clientWidth, ROOT.clientHeight); }
@@ -3099,7 +3139,15 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
     $("g3dScanBtn").classList.remove("on"); $("g3dScanBtn").textContent = "▶️";
     if (was && userStop) stat("Scanner interrotto · tocca ▶️ per riavviarlo");
   }
-  function finishScan() { stopScan(false); stat("✅ Scansione completata · tocca ▶️ per ripetere"); }
+  function finishScan() {   /* scansione terminata: segnale finale e apertura AUTOMATICA della schermata di segnalazione (nessun invio: l'utente controlla e conferma) */
+    stopScan(false); try { if (window.FIMRadarAudio) window.FIMRadarAudio.finish(); } catch (e) {}
+    stat("✅ Scansione completata · apro la segnalazione…"); clearTimeout(autoT); autoT = setTimeout(toReport, 1000);
+  }
+  function toReport() {
+    if (ROOT.hidden || !window.FIMReport) return;
+    var la = lastLook ? lastLook[0] : cur.lat, lo = lastLook ? lastLook[1] : cur.lon;   /* coordinate GPS per cui è stato risolto l'indirizzo */
+    requestClose(); window.FIMReport.open(la, lo, { fast: true });
+  }
 
   /* ================= INDIRIZZO (dati reali: Overpass/OpenStreetMap + Nominatim, stesso resolver del sistema di segnalazione) ================= */
   function showCoords() {
@@ -3211,7 +3259,7 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
     return true;
   }
   function closeView() {
-    clearInterval(poll); poll = 0; destroyMap(); msg("");
+    clearTimeout(autoT); clearInterval(poll); poll = 0; destroyMap(); msg("");
     ROOT.hidden = true; document.body.classList.remove("g3d-open");
   }
   function requestClose() { var had = pushed; pushed = false; closeView(); if (had) { try { history.back(); } catch (e) {} } }
@@ -3224,6 +3272,16 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
   $("g3dTilt").addEventListener("click", function () { if (!map) return; tiltTop = !tiltTop; $("g3dTilt").textContent = tiltTop ? "🗺️" : "⛰️"; try { map.easeTo({ pitch: tiltTop ? 0 : VIEW.pitch, bearing: tiltTop ? 0 : map.getBearing(), duration: 800 }); } catch (e) {} });
   $("g3dScanBtn").addEventListener("click", function () { audioUnlock(); if (scanning) stopScan(true); else if (landed) startScan(); });
   window.FIM3D = { open: open, close: requestClose };
+  /* v21.8 – Flusso: pallino rosso → scanner originale con foto (≥3 s reali) → immersione 3D → scansione → scheda di segnalazione */
+  window.FIMFlow = { start: function (la, lo, ox, oy) {
+    if (!window.FIMReport || !window.FIMReport.hold) return false;
+    window.FIMReport.hold(la, lo, 3000, function () {
+      if (!window.FIM3D.open(la, lo, ox, oy)) { window.FIMReport.open(la, lo); return; }
+      var sh = $("scanSheet"); sh.style.transition = "opacity .7s"; sh.style.opacity = "0";   /* dissolvenza dallo scanner alla mappa */
+      setTimeout(function () { window.FIMReport.close(); sh.style.opacity = ""; sh.style.transition = ""; }, 750);
+    });
+    return true;
+  } };
 })();
 </script>
 </body>
