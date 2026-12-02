@@ -213,7 +213,7 @@ input[type="text"], textarea, select { font-size: 1.05rem; border: 2px solid var
 
 /* ---------- Scanner 3D + scheda segnalazione dal punto toccato sulla mappa ---------- */
 #scanSheet[hidden] { display: none; }
-#scanSheet { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: flex-end; justify-content: center; background: rgba(20,8,4,.55); }
+#scanSheet { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.62); }
 #scanSheet .box { width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; background: var(--bg); color: var(--fg); border-radius: 16px 16px 0 0; border: 1px solid var(--line); padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; animation: scanUp .25s ease-out; }
 @keyframes scanUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 #scanSheet .grab { width: 44px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto; }
@@ -285,6 +285,33 @@ section.gpsFull { position: fixed !important; inset: 0; z-index: 1500; border-ra
 section.gpsFull #gpsMap { flex: 1 1 auto; height: auto !important; min-height: 300px; border-radius: 8px; }
 body.gps-full { overflow: hidden; }
 body.scan-lock { overflow: hidden; }
+
+/* ---------- Scanner 3D a schermo intero (solo durante la scansione: la classe .fx-scan viene tolta a scansione finita) ---------- */
+@keyframes fxDark { from { background: rgba(0,0,0,.62); } to { background: #000; } }
+@keyframes fxPulse { 0%, 100% { opacity: .12; } 50% { opacity: .8; } }
+@keyframes fxWave { 0% { transform: scale(.2); opacity: 0; } 15% { opacity: .55; } 100% { transform: scale(4.4); opacity: 0; } }
+@keyframes fxBand { from { transform: translateY(-30vh); } to { transform: translateY(125vh); } }
+@keyframes fxTxt { from { opacity: .6; } to { opacity: 1; } }
+@keyframes scOrbit { from { transform: translateZ(4px) rotate(0deg); } to { transform: translateZ(4px) rotate(-360deg); } }
+.scan3d .grid::after { content: ""; position: absolute; inset: 14%; border-radius: 50%; border: 2px dashed rgba(var(--lp),.9); box-shadow: 0 0 14px rgba(var(--lp),.7); transform: translateZ(4px); animation: scOrbit 7s linear infinite; }
+#scFx { display: none; }
+#scanSheet.fx-scan { align-items: center; overflow: hidden; background: #000; animation: fxDark 1.5s ease-out both; }
+#scanSheet.fx-scan #scFx { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+#scFx::before, #scFx::after { content: ""; position: absolute; inset: 0; animation: fxPulse 3.2s ease-in-out infinite; }
+#scFx::before { box-shadow: inset 0 0 70px 14px rgba(255,42,64,.55), inset 0 0 160px 40px rgba(255,42,64,.22); }
+#scFx::after { box-shadow: inset 0 0 70px 14px rgba(168,60,255,.55), inset 0 0 160px 40px rgba(168,60,255,.22); animation-delay: -1.6s; }
+#scFx i { position: absolute; display: block; }
+#scFx .w1, #scFx .w2, #scFx .w3 { left: 50%; top: 50%; width: 60vmin; height: 60vmin; margin: -30vmin 0 0 -30vmin; border-radius: 50%; border: 2px solid rgba(255,42,64,.6); box-shadow: 0 0 26px rgba(255,42,64,.5); opacity: 0; animation: fxWave 4.2s ease-out infinite; }
+#scFx .w2 { border-color: rgba(168,60,255,.65); box-shadow: 0 0 26px rgba(168,60,255,.5); animation-delay: 1.4s; }
+#scFx .w3 { animation-delay: 2.8s; }
+#scFx .band { left: 0; right: 0; top: 0; height: 22vh; background: linear-gradient(transparent, rgba(168,60,255,.2) 45%, rgba(255,42,64,.26) 52%, transparent); animation: fxBand 5.5s ease-in-out infinite; }
+#scanSheet.fx-scan .box { position: relative; z-index: 1; background: transparent; border: 0; border-radius: 0; box-shadow: none; max-width: none; max-height: none; overflow: visible; padding: 0; gap: 0; animation: none; justify-items: center; }
+#scanSheet.fx-scan .grab { display: none; }
+#scanSheet.fx-scan .scan3d { width: 100vw; height: min(100vw, 64vh); margin: 0; background: none; border-radius: 0; overflow: visible; perspective: 720px; perspective-origin: 50% 50%; transition: none; }
+#scanSheet.fx-scan .scan3d .plane { margin-top: 0; scale: var(--k, 1.2); }
+#scanSheet.fx-scan .scan3d .device { animation-duration: 1.4s; }
+#scanSheet.fx-scan #scStatus { position: fixed; left: 0; right: 0; bottom: calc(9vh + env(safe-area-inset-bottom, 0px)); z-index: 2; color: #ff8fa0; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; text-shadow: 0 0 12px rgba(255,42,64,.9), 0 0 26px rgba(168,60,255,.7); animation: fxTxt 1.8s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { #scanSheet.fx-scan, #scFx::before, #scFx::after, #scFx i, #scanSheet.fx-scan #scStatus { animation: none; } #scFx::before { opacity: .5; } #scFx::after { opacity: 0; } }
 </style>
 </head>
 <body>
@@ -1173,7 +1200,7 @@ try {
       var qMail = "mailto:" + qTo.join(",") + qQ;
       /* Android: apre direttamente Gmail con la bozza compilata; se Gmail non c'è ripiega sul programma di posta predefinito. */
       if (/android/i.test(navigator.userAgent)) {
-        window.location.href = "intent:" + qTo.join(",") + qQ + "#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=com.google.android.gm;S.browser_fallback_url=" + encodeURIComponent(qMail) + ";end";
+        window.location.href = mailIntent("com.google.android.gm", qTo, qps.oggetto, qCc, qps.corpo, qMail);
       } else {
         window.location.href = qMail;
       }
@@ -1187,7 +1214,7 @@ try {
       var aMail = "mailto:" + aTo.join(",") + aQ;
       if (!aTo.length) { flash(b, "Manca l'indirizzo PEC nel campo A"); return; }
       if (/android/i.test(navigator.userAgent)) {
-        window.location.href = "intent:" + aTo.join(",") + aQ + "#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=it.aruba.pec.mobile;S.browser_fallback_url=" + encodeURIComponent(aMail) + ";end";
+        window.location.href = mailIntent("it.aruba.pec.mobile", aTo, aps.oggetto, aCc, aps.corpo, aMail);
       } else {
         window.location.href = aMail;
       }
@@ -1225,6 +1252,14 @@ try {
     ["trasporto", "Trasporto pubblico"], ["verde", "Verde città"], ["arredo", "Arredo e mobilità"], ["patrimonio", "Patrimonio"], ["illum", "Illuminazione pubblica"]
   ];
   function splitAddr(v) { return String(v || "").split(/[;,\s]+/).filter(Boolean); }
+  /* Android: intent mailto verso Gmail/Aruba. Oltre al mailto (A, Cc, oggetto, corpo) passa oggetto e testo anche come extra dell'intent,
+     così il campo Oggetto viene compilato anche quando l'app ignora i parametri della query. Tutto codificato con encodeURIComponent. */
+  function mailIntent(pkg, to, subj, cc, body, fallback) {
+    return "intent:" + to.join(",") + "?subject=" + encodeURIComponent(subj) + (cc.length ? "&cc=" + encodeURIComponent(cc.join(",")) : "") + "&body=" + encodeURIComponent(body) +
+      "#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=" + pkg +
+      ";S.android.intent.extra.SUBJECT=" + encodeURIComponent(subj) + ";S.android.intent.extra.TEXT=" + encodeURIComponent(body) +
+      ";S.browser_fallback_url=" + encodeURIComponent(fallback) + ";end";
+  }
   /* Email ordinarie trovate sul sito del Comune di Napoli (pagina Municipalità 10 e elenco uffici della trasparenza). */
   var EMAIL_DEFAULT = {};
   EMAIL_DEFAULT[P.mun10] = "municipalita10@comune.napoli.it";
@@ -1355,7 +1390,7 @@ try {
       var pQ = "?subject=" + encodeURIComponent(pOgg) + (pCc.length ? "&cc=" + encodeURIComponent(pCc.join(",")) : "") + "&body=" + encodeURIComponent(pCorpo);
       var pMail = "mailto:" + pTo.join(",") + pQ;
       if (/android/i.test(navigator.userAgent)) {
-        window.location.href = "intent:" + pTo.join(",") + pQ + "#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=com.google.android.gm;S.browser_fallback_url=" + encodeURIComponent(pMail) + ";end";
+        window.location.href = mailIntent("com.google.android.gm", pTo, pOgg, pCc, pCorpo, pMail);
       } else {
         window.location.href = pMail;
       }
@@ -2591,6 +2626,23 @@ try {
   }
   new MutationObserver(sync).observe(sh, { attributes: true, attributeFilter: ["hidden"] });
   sync();
+
+  /* Effetto a schermo intero: attivo solo mentre la scheda è aperta E la scansione non è finita. Alla fine (o alla chiusura) la classe viene tolta
+     e tutto torna come prima. Timer di sicurezza: dopo 12 s spegne comunque ogni effetto. */
+  var fx = document.createElement("div"); fx.id = "scFx"; fx.setAttribute("aria-hidden", "true");
+  fx.innerHTML = '<i class="w1"></i><i class="w2"></i><i class="w3"></i><i class="band"></i>';
+  sh.insertBefore(fx, sh.firstChild);
+  var meta = document.querySelector('meta[name="theme-color"]'), metaOld = meta ? meta.getAttribute("content") : null, safe = 0;
+  function fit() { st.style.setProperty("--k", Math.max(.9, Math.min(window.innerWidth * .9 / 272, 1.9)).toFixed(3)); }
+  function fxOff() { clearTimeout(safe); sh.classList.remove("fx-scan"); if (meta && metaOld !== null) meta.setAttribute("content", metaOld); }
+  function fxSync() {
+    var on = !sh.hidden && !st.classList.contains("done"), has = sh.classList.contains("fx-scan");
+    if (on && !has) { fit(); sh.classList.add("fx-scan"); if (meta) meta.setAttribute("content", "#000000"); clearTimeout(safe); safe = setTimeout(fxOff, 12000); }
+    else if (!on && has) fxOff();
+  }
+  new MutationObserver(fxSync).observe(sh, { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(fxSync).observe(st, { attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("resize", fit); fit(); fxSync();
 })();
 </script>
 </body>
