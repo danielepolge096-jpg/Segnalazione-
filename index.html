@@ -343,7 +343,7 @@ try {
 } catch (e) {}
 </script>
 <noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
-<div id="ver">versione 21.5</div>
+<div id="ver">versione 21.6</div>
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
@@ -2575,7 +2575,7 @@ try {
     if (!gpsMk) {
       ring = L.circle(ll, { radius: c.accuracy, color: "#e0201b", weight: 1, fillColor: "#e0201b", fillOpacity: 0.10, interactive: false });
       gpsMk = L.marker(ll, { pane: "gpsPane", icon: L.divIcon({ className: "meDot", html: '<span class="mePulse"></span><span class="meCore"></span>', iconSize: [36, 36], iconAnchor: [18, 18] }), keyboard: false, zIndexOffset: 10000, title: "La tua posizione" });
-      gpsMk.on("click", function () { var q = window.FIMPos(); if (q && window.FIMReport) window.FIMReport.open(q[0], q[1]); });
+      gpsMk.on("click", function () { var q = window.FIMPos(); if (!q) return; if (window.FIM3D && window.FIM3D.open(q[0], q[1])) return; if (window.FIMReport) window.FIMReport.open(q[0], q[1]); }); /* v21.6: il pallino rosso apre la vista 3D */
       gpsGrp = L.layerGroup([ring, gpsMk]).addTo(map); /* unico gruppo GPS, indipendente dallo stile cartografico */
     } else { gpsMk.setLatLng(ll); ring.setLatLng(ll); ring.setRadius(c.accuracy); }
     if (gpsGrp && !map.hasLayer(gpsGrp)) gpsGrp.addTo(map);
@@ -2677,7 +2677,7 @@ try {
 })();
 </script>
 <script>
-/* v21.5 – Audio del radar dello scanner 3D. Impulsi elettronici sincronizzati con le animazioni CSS (sweep, onde, laser).
+/* v21.6 – Audio del radar dello scanner 3D. Impulsi elettronici sincronizzati con le animazioni CSS (sweep, onde, laser).
    Nessuna modifica a grafica, GPS, mappe o dati: legge soltanto lo stato dello scanner.
    Percorso principale: traccia radar pre-calcolata (WAV generato nel codice, riprodotta come l'audio della canzone → massima compatibilita' Android).
    Percorso di riserva: sintesi Web Audio. Suona solo a scansione in corso, solo con 🔔 attivo, e solo dopo un tocco dell'utente. */
@@ -2690,6 +2690,31 @@ try {
   /* stato per il percorso di riserva (Web Audio) */
   var pendingStart = false, ctx = null, out = null, raf = 0, lastTry = 0, t0 = 0, em = null, lastBp = null, lastTap = 0;
   var HORIZON = 0.1;
+  /* Avviso a schermo (solo se il suono NON parte): suoni spenti col 🔕 oppure audio bloccato dal browser. Un tocco lo risolve. */
+  var chip = null, chipKind = "", chipT = 0;
+  (function () { var c = document.createElement("style"); c.textContent = "#radSnd{position:fixed;z-index:2100;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:92vw;padding:11px 18px;border-radius:999px;border:2px solid #fff;background:rgba(0,0,0,.82);color:#fff;font:800 14px system-ui,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.6);cursor:pointer}#radSnd[hidden]{display:none}"; document.head.appendChild(c); })();
+  function showChip(kind) {
+    if (!chip) { chip = document.createElement("button"); chip.type = "button"; chip.id = "radSnd"; chip.hidden = true; document.body.appendChild(chip); chip.addEventListener("click", chipTap); }
+    chipKind = kind; chip.textContent = kind === "muted" ? "🔕 Suoni spenti · tocca per attivare il radar sonoro" : "🔇 Tocca qui per attivare il suono del radar"; chip.hidden = false;
+  }
+  function hideChip() { chipKind = ""; if (chip) chip.hidden = true; }
+  function audible() { return (wavMode && A && !A.paused && A.currentTime > 0.25) || (!wavMode && ctx && ctx.state === "running" && raf); }
+  function chipTap() {
+    var k = chipKind; hideChip();
+    if (k === "muted") { var b = document.getElementById("sndBtn"); if (b) b.click(); sync(); return; }   /* riaccende i suoni con il pulsante 🔔 dell'app */
+    if (!wasOn) {   /* scansione già finita: il tocco sblocca l'audio per le prossime e fa sentire il segnale finale come prova */
+      ensure(); prime();
+      if (build()) { try { B.muted = false; B.volume = 1; B.currentTime = 0; var q = B.play(); if (q && q.catch) q.catch(function () {}); } catch (e) {} }
+      return;
+    }
+    ensure();
+    try {
+      if (build()) {
+        A.muted = false; A.volume = 1; A.currentTime = Math.min((performance.now() - scanStart) / 1000, TRACK - 1); wavMode = true;
+        var p = A.play(); if (p && p.catch) p.catch(function () { wavMode = false; startWA(); });
+      } else startWA();
+    } catch (e) { startWA(); }
+  }
 
   function sndOn() { try { return localStorage.getItem("snd") !== "0"; } catch (e) { return true; } }
 
@@ -2839,12 +2864,18 @@ try {
     return !sh.hidden && !st.classList.contains("done") && sh.classList.contains("fx-scan") && !document.hidden && sndOn();
   }
   function sync() {
+    var vis = !sh.hidden && !st.classList.contains("done") && sh.classList.contains("fx-scan") && !document.hidden;
+    if (vis && !sndOn()) { if (chipKind !== "muted") showChip("muted"); }
+    else if (sh.hidden || document.hidden || (chipKind === "muted" && sndOn())) hideChip();
+    if (vis) { if (chipT) { clearTimeout(chipT); chipT = 0; } }
+    else if (chipKind && !chipT) chipT = setTimeout(function () { chipT = 0; hideChip(); }, 6000);   /* l'avviso resta qualche secondo dopo la scansione, per poterlo toccare */
     var on = active();
     if (on && !wasOn) {                       /* la scansione parte */
       wasOn = true; scanStart = performance.now();
       if (!startWav()) startWA();
+      setTimeout(function () { if (wasOn && !audible()) showChip("blocked"); }, 700);
     } else if (!on && wasOn) {                /* la scansione finisce o viene chiusa */
-      wasOn = false; stopLoop(); var wasWav = wavMode; stopWav();
+      wasOn = false; hideChip(); stopLoop(); var wasWav = wavMode; stopWav();
       if (!sh.hidden && st.classList.contains("done") && sndOn() && performance.now() - scanStart > 600) {
         if (wasWav && B) { try { B.muted = false; B.currentTime = 0; var p = B.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
         else if (ctx && ctx.state === "running") wLock(ctx.currentTime + 0.05);
@@ -2854,6 +2885,175 @@ try {
   new MutationObserver(sync).observe(sh, { attributes: true, attributeFilter: ["hidden", "class"] });
   new MutationObserver(sync).observe(st, { attributes: true, attributeFilter: ["class"] });
   sync();
+})();
+</script>
+<style>
+/* v21.6 – Schermata 3D della posizione GPS (MapLibre GL + OpenFreeMap: gratuiti, senza chiavi API) */
+#g3d { position: fixed; inset: 0; z-index: 1800; background: #0b1220; touch-action: none; }
+#g3d[hidden] { display: none; }
+body.g3d-open { overflow: hidden; overscroll-behavior: none; }
+#g3dMap { position: absolute; inset: 0; }
+#g3d button { font: inherit; cursor: pointer; }
+#g3dBack { position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: 10px; height: 48px; padding: 0 18px; border-radius: 999px; border: 2px solid #fff; background: #1b1f2a; color: #fff; font-weight: 800; font-size: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+#g3dTools { position: absolute; z-index: 5; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 104px); display: flex; flex-direction: column; gap: 10px; }
+#g3dTools button { width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fff; background: #1b1f2a; color: #fff; font-size: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+#g3dAddr { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); padding: 10px 14px; border-radius: 14px; background: rgba(15,18,28,.88); color: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.5); font-family: system-ui, sans-serif; }
+#g3dVia { display: block; font-size: 17px; font-weight: 800; }
+#g3dSub { display: block; font-size: 13px; opacity: .92; margin-top: 2px; }
+#g3dCoo { display: block; font-size: 12px; opacity: .75; margin-top: 2px; }
+#g3dReport { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); height: 58px; border-radius: 14px; border: 3px solid #fff; background: #d81f18; color: #fff; font-weight: 900; font-size: 18px; letter-spacing: .5px; box-shadow: 0 3px 14px rgba(0,0,0,.6); }
+#g3dMsg { position: absolute; z-index: 4; left: 16px; right: 16px; top: 38%; padding: 14px 16px; border-radius: 12px; background: rgba(15,18,28,.92); color: #fff; text-align: center; font: 600 15px system-ui, sans-serif; }
+#g3dMsg[hidden] { display: none; }
+#g3dMsg button { margin-top: 10px; padding: 10px 18px; border-radius: 10px; border: 2px solid #fff; background: #d81f18; color: #fff; font-weight: 800; }
+#g3d .maplibregl-ctrl-top-right { top: calc(max(10px, env(safe-area-inset-top)) + 0px); }
+.g3dPin { width: 40px; height: 40px; box-sizing: border-box; background: #e0201b; border: 4px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 0 14px 5px rgba(255,40,30,.85), 0 3px 8px rgba(0,0,0,.6); }
+.g3dPin::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; }
+.g3dPulse { width: 70px; height: 70px; border-radius: 50%; background: rgba(224,32,27,.5); border: 3px solid #e0201b; animation: g3dP 2s ease-out infinite; pointer-events: none; }
+@keyframes g3dP { 0% { transform: scale(.25); opacity: .95; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .g3dPulse { animation: none; opacity: .5; } }
+</style>
+<div id="g3d" hidden role="dialog" aria-modal="true" aria-label="Vista 3D della tua posizione">
+  <div id="g3dMap"></div>
+  <button type="button" id="g3dBack" aria-label="Torna alla schermata precedente">← Indietro</button>
+  <div id="g3dTools">
+    <button type="button" id="g3dCenter" aria-label="Centra sulla mia posizione">🎯</button>
+    <button type="button" id="g3dTilt" aria-label="Alterna vista 3D e dall'alto">⛰️</button>
+  </div>
+  <div id="g3dAddr" aria-live="polite"><b id="g3dVia">Cerco l'indirizzo…</b><span id="g3dSub"></span><span id="g3dCoo"></span></div>
+  <button type="button" id="g3dReport"><span aria-hidden="true">⚠️ </span>SEGNALA UN PROBLEMA</button>
+  <div id="g3dMsg" hidden></div>
+</div>
+<script>
+/* v21.6 – Vista 3D della posizione GPS reale. Si apre toccando il pallino rosso. Libreria MapLibre GL JS (caricata solo alla prima apertura) + mappa vettoriale 3D di OpenFreeMap
+   (edifici in rilievo, strade, nomi): servizio gratuito, nessuna chiave API. Serve internet. "SEGNALA UN PROBLEMA" apre il sistema di segnalazione già presente (window.FIMReport). */
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var ROOT = $("g3d"); if (!ROOT) return;
+  var ML_JS = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js", ML_CSS = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css";
+  var STYLE = "https://tiles.openfreemap.org/styles/liberty";
+  var map = null, pin = null, pulse = null, cur = null, poll = 0, pushed = false, addrGen = 0, lastLook = null, lastLookT = 0, libP = null, styleOk = false, guard = 0;
+
+  function msg(html, retry) {
+    var m = $("g3dMsg"); if (!html) { m.hidden = true; m.textContent = ""; return; }
+    m.hidden = false; m.textContent = html;
+    if (retry) { var b = document.createElement("button"); b.type = "button"; b.textContent = "Riprova"; b.addEventListener("click", retry); m.appendChild(document.createElement("br")); m.appendChild(b); }
+  }
+  function loadLib() {
+    if (window.maplibregl) return Promise.resolve();
+    if (libP) return libP;
+    libP = new Promise(function (ok, ko) {
+      if (!document.getElementById("g3dCss")) { var l = document.createElement("link"); l.id = "g3dCss"; l.rel = "stylesheet"; l.href = ML_CSS; document.head.appendChild(l); }
+      var s = document.createElement("script"); s.src = ML_JS; s.async = true;
+      s.onload = function () { window.maplibregl ? ok() : ko(new Error("maplibre")); };
+      s.onerror = function () { ko(new Error("rete")); };
+      document.head.appendChild(s);
+    });
+    libP.catch(function () { libP = null; var old = document.querySelector('script[src="' + ML_JS + '"]'); if (old) old.parentNode.removeChild(old); });
+    return libP;
+  }
+  function dist(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2), h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.sqrt(h)); }
+
+  /* Indirizzo (stesso servizio gia' usato dall'app: Nominatim/OpenStreetMap). Il civico e' mostrato come certo solo se l'edificio e' entro 35 m dal punto. */
+  function showCoords() {
+    var fx = window.FIMLastFix, acc = fx && cur && Math.abs(fx.lat - cur.lat) < 1e-6 && Math.abs(fx.lon - cur.lon) < 1e-6 ? " · precisione ±" + Math.round(fx.acc) + " m" : "";
+    $("g3dCoo").textContent = "📍 " + cur.lat.toFixed(6) + ", " + cur.lon.toFixed(6) + acc;
+  }
+  function lookup() {
+    if (!cur) return; var my = ++addrGen, la = cur.lat, lo = cur.lon; lastLook = [la, lo]; lastLookT = Date.now();
+    var ctl = window.AbortController ? new AbortController() : null, tmo = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+    fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=it&lat=" + la + "&lon=" + lo, ctl ? { signal: ctl.signal } : undefined)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        clearTimeout(tmo); if (my !== addrGen) return;
+        var a = (d && d.address) || {}, road = a.road || a.pedestrian || a.footway || a.path || "", civ = a.house_number || "";
+        var loc = a.suburb || a.neighbourhood || a.quarter || a.city_district || a.town || a.city || a.village || "";
+        $("g3dVia").textContent = road || "Strada non riconosciuta";
+        var dd = d && d.lat != null ? dist(la, lo, parseFloat(d.lat), parseFloat(d.lon)) : null;
+        var sub = civ ? ("Civico " + civ + (dd != null && dd > 35 ? " (il più vicino, a circa " + Math.round(dd) + " m: controllalo)" : "")) : "Civico non disponibile";
+        $("g3dSub").textContent = sub + (loc ? " · " + loc : ""); showCoords();
+      })
+      .catch(function () { clearTimeout(tmo); if (my !== addrGen) return; $("g3dVia").textContent = "Indirizzo non disponibile"; $("g3dSub").textContent = "Controlla la connessione: le coordinate GPS sono comunque valide."; showCoords(); });
+  }
+
+  function mkEls() {
+    var p = document.createElement("div"); p.className = "g3dPulse";
+    var n = document.createElement("div"); n.className = "g3dPin";
+    return [p, n];
+  }
+  function build() {
+    var ml = window.maplibregl;
+    try {
+      map = new ml.Map({ container: "g3dMap", style: STYLE, center: [cur.lon, cur.lat], zoom: 17.6, pitch: 65, bearing: -25, maxPitch: 85, minZoom: 3, maxZoom: 21, antialias: true, attributionControl: { compact: true } });
+    } catch (e) { map = null; msg("Questo telefono o browser non supporta la grafica 3D (WebGL).", null); return; }
+    try { map.addControl(new ml.NavigationControl({ visualizePitch: true, showCompass: true, showZoom: true }), "top-right"); } catch (e) {}
+    var els = mkEls();
+    try { pulse = new ml.Marker({ element: els[0], pitchAlignment: "map", rotationAlignment: "map" }).setLngLat([cur.lon, cur.lat]).addTo(map); } catch (e) { pulse = null; }
+    try { pin = new ml.Marker({ element: els[1], anchor: "bottom", offset: [0, 8] }).setLngLat([cur.lon, cur.lat]).addTo(map); } catch (e) { pin = null; }
+    map.on("load", function () {
+      styleOk = true; clearTimeout(guard); msg("");
+      try {   /* edifici 3D: se lo stile non li ha già, li aggiungo dai dati vettoriali */
+        var st = map.getStyle(), L = st.layers || [], has = false, firstSym = null, src = null;
+        L.forEach(function (l) {
+          if (l.type === "fill-extrusion") { has = true; try { map.setLayoutProperty(l.id, "visibility", "visible"); } catch (e) {} }
+          if (!firstSym && l.type === "symbol") firstSym = l.id;
+          if (!src && l.source && st.sources && st.sources[l.source] && st.sources[l.source].type === "vector") src = l.source;
+        });
+        if (!has && src) map.addLayer({ id: "g3d-buildings", type: "fill-extrusion", source: src, "source-layer": "building", minzoom: 13,
+          paint: { "fill-extrusion-color": "#cfc8bb", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.92 } }, firstSym || undefined);
+      } catch (e) {}
+    });
+    map.on("error", function () { if (!styleOk) msg("Non riesco a caricare la mappa 3D: controlla la connessione internet.", retry); });
+    guard = setTimeout(function () { if (!styleOk) msg("La mappa 3D sta impiegando troppo: controlla la connessione internet.", retry); }, 15000);
+  }
+  function retry() { destroyMap(); startMap(); }
+  function startMap() {
+    msg("Carico la mappa 3D…");
+    loadLib().then(function () { if (ROOT.hidden || map) return; build(); })
+      .catch(function () { msg("Non riesco a caricare la mappa 3D: serve la connessione internet.", retry); });
+  }
+  function destroyMap() { clearTimeout(guard); styleOk = false; try { if (pin) pin.remove(); if (pulse) pulse.remove(); if (map) map.remove(); } catch (e) {} map = null; pin = null; pulse = null; }
+
+  function setPos(la, lo) {
+    cur = { lat: la, lon: lo };
+    try { if (pin) pin.setLngLat([lo, la]); if (pulse) pulse.setLngLat([lo, la]); } catch (e) {}
+    showCoords();
+  }
+  function tick() {   /* segue la posizione GPS reale mentre la schermata è aperta (il GPS dell'app continua a funzionare) */
+    var p = window.FIMPos && window.FIMPos(); if (!p || !cur) return;
+    if (dist(cur.lat, cur.lon, p[0], p[1]) > 2) {
+      setPos(p[0], p[1]);
+      if (!lastLook || (dist(lastLook[0], lastLook[1], p[0], p[1]) > 25 && Date.now() - lastLookT > 8000)) lookup();
+    }
+  }
+
+  function open(la, lo) {
+    if (!isFinite(la) || !isFinite(lo)) return false;
+    cur = { lat: la, lon: lo }; lastLook = null;
+    $("g3dVia").textContent = "Cerco l'indirizzo…"; $("g3dSub").textContent = ""; showCoords();
+    ROOT.hidden = false; document.body.classList.add("g3d-open");
+    try { history.pushState({ g3d: 1 }, "", location.href); pushed = true; } catch (e) { pushed = false; }
+    destroyMap(); startMap(); lookup();
+    clearInterval(poll); poll = setInterval(tick, 2500);
+    return true;
+  }
+  function closeView() {
+    clearInterval(poll); poll = 0; destroyMap(); msg("");
+    ROOT.hidden = true; document.body.classList.remove("g3d-open");
+  }
+  function requestClose() { var had = pushed; pushed = false; closeView(); if (had) { try { history.back(); } catch (e) {} } }
+  window.addEventListener("popstate", function () { if (!ROOT.hidden) { pushed = false; closeView(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !ROOT.hidden) requestClose(); });
+
+  $("g3dBack").addEventListener("click", requestClose);
+  $("g3dCenter").addEventListener("click", function () { if (map && cur) try { map.easeTo({ center: [cur.lon, cur.lat], zoom: Math.max(map.getZoom(), 17.6), pitch: 65, duration: 900 }); } catch (e) {} });
+  $("g3dTilt").addEventListener("click", function () { if (map) try { map.easeTo({ pitch: map.getPitch() > 30 ? 0 : 65, duration: 700 }); } catch (e) {} });
+  $("g3dReport").addEventListener("click", function () {
+    var p = window.FIMPos && window.FIMPos(), la = p ? p[0] : cur && cur.lat, lo = p ? p[1] : cur && cur.lon;   /* ultima posizione GPS reale */
+    if (la == null || lo == null) return;
+    requestClose();
+    if (window.FIMReport) window.FIMReport.open(la, lo);   /* sistema di segnalazione già presente: indirizzo, civico, foto, descrizione e PEC come prima */
+  });
+  window.FIM3D = { open: open, close: requestClose };
 })();
 </script>
 </body>
