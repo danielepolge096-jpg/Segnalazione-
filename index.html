@@ -343,7 +343,7 @@ try {
 } catch (e) {}
 </script>
 <noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
-<div id="ver">versione 21.4</div>
+<div id="ver">versione 21.5</div>
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
@@ -2677,125 +2677,178 @@ try {
 })();
 </script>
 <script>
-/* v21.4 – Audio del radar dello scanner 3D: impulsi elettronici sincronizzati con le animazioni CSS esistenti (sweep, onde, laser).
-   Nessuna modifica a grafica, GPS, mappe o dati: legge soltanto lo stato dello scanner e produce suoni sintetizzati (Web Audio, nessun file esterno).
-   Suona solo mentre la scansione e' in corso; rispetta il pulsante 🔔/🔕 dei suoni; parte solo dopo un tocco dell'utente (regola Android/Chrome). */
+/* v21.5 – Audio del radar dello scanner 3D. Impulsi elettronici sincronizzati con le animazioni CSS (sweep, onde, laser).
+   Nessuna modifica a grafica, GPS, mappe o dati: legge soltanto lo stato dello scanner.
+   Percorso principale: traccia radar pre-calcolata (WAV generato nel codice, riprodotta come l'audio della canzone → massima compatibilita' Android).
+   Percorso di riserva: sintesi Web Audio. Suona solo a scansione in corso, solo con 🔔 attivo, e solo dopo un tocco dell'utente. */
 (function () {
   var st = document.getElementById("scStage"), sh = document.getElementById("scanSheet");
   if (!st || !sh) return;
   var AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  var pendingStart = false, ctx = null, out = null, raf = 0, wasOn = false, lastTap = 0, lastTry = 0, t0 = 0, em = null, lastBp = null, bpDir = 0, scanStart = 0;
-  var HORIZON = 0.1;   /* anticipo (s) con cui programmo l'impulso prima dell'istante visivo */
+  var SR = 22050, TRACK = 13;               /* secondi di traccia: oltre il timer di sicurezza dello scanner (12 s) */
+  var A = null, B = null, built = false, primed = false, wavMode = false, wasOn = false, scanStart = 0;
+  /* stato per il percorso di riserva (Web Audio) */
+  var pendingStart = false, ctx = null, out = null, raf = 0, lastTry = 0, t0 = 0, em = null, lastBp = null, lastTap = 0;
+  var HORIZON = 0.1;
 
   function sndOn() { try { return localStorage.getItem("snd") !== "0"; } catch (e) { return true; } }
 
-  /* ---- Attivazione audio (Android/Chrome/Safari): il contesto nasce e si sblocca solo dentro un gesto dell'utente ---- */
+  /* ================= PERCORSO PRINCIPALE: traccia WAV ================= */
+  function wavBlob(buf) {
+    var n = buf.length, dv = new DataView(new ArrayBuffer(44 + n * 2)), i;
+    function w(o, s) { for (var k = 0; k < s.length; k++) dv.setUint8(o + k, s.charCodeAt(k)); }
+    w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+    dv.setUint16(22, 1, true); dv.setUint32(24, SR, true); dv.setUint32(28, SR * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    w(36, "data"); dv.setUint32(40, n * 2, true);
+    for (i = 0; i < n; i++) { var v = Math.tanh(buf[i] * 1.1); dv.setInt16(44 + i * 2, Math.round(v * 32000), true); }
+    return new Blob([dv], { type: "audio/wav" });
+  }
+  function tone(buf, t, f0, f1, d, vol, type) {
+    var s0 = Math.floor(t * SR), n = Math.floor(d * SR), ph = 0, i;
+    for (i = 0; i < n && s0 + i < buf.length; i++) {
+      var x = i / SR, fr = f0 * Math.pow(f1 / f0, Math.min(1, x / (d * 0.85)));
+      ph += fr / SR; var p = ph % 1, w;
+      w = type === "saw" ? (2 * p - 1) * 0.6 : type === "tri" ? (4 * Math.abs(p - 0.5) - 1) : Math.sin(2 * Math.PI * p);
+      buf[s0 + i] += w * vol * Math.min(1, x / 0.006) * Math.exp(-6.5 * x / d);
+    }
+  }
+  function sweepPing(b, t) { tone(b, t, 1500, 980, 0.42, 0.85, "sin"); tone(b, t, 3000, 1960, 0.16, 0.22, "sin"); }
+  function ringTick(b, t) { tone(b, t, 2300, 2300, 0.07, 0.34, "tri"); }
+  function laserBlip(b, t, up) { tone(b, t, up ? 700 : 540, up ? 1050 : 400, 0.12, 0.5, "tri"); }
+  function powerUp(b, t) { tone(b, t, 300, 1800, 0.34, 0.5, "saw"); tone(b, t + 0.05, 600, 2400, 0.28, 0.25, "sin"); }
+  function lockOn(b, t) { tone(b, t, 880, 880, 0.16, 0.8, "sin"); tone(b, t + 0.16, 1320, 1320, 0.3, 0.8, "sin"); }
+  function build() {
+    if (built) return true;
+    try {
+      var b = new Float32Array(TRACK * SR), k, t;
+      powerUp(b, 0.05);
+      sweepPing(b, 0.6);
+      for (k = 1; k * 2.2 < TRACK - 0.5; k++) sweepPing(b, k * 2.2);              /* un ping a ogni giro dello sweep (2,2 s) */
+      for (k = 1; k * 0.7 < TRACK - 0.3; k++) { t = k * 0.7; if (Math.abs(t - Math.round(t / 2.2) * 2.2) > 0.12) ringTick(b, t); }   /* tick a ogni onda */
+      for (k = 0; (t = 0.95 + k * 1.904) < TRACK - 0.3; k++) laserBlip(b, t, k % 2 === 0);   /* laser: passaggi dal centro */
+      A = new Audio(URL.createObjectURL(wavBlob(b))); A.preload = "auto"; A.volume = 1; A.loop = false;
+      var c = new Float32Array(Math.floor(0.6 * SR)); lockOn(c, 0);
+      B = new Audio(URL.createObjectURL(wavBlob(c))); B.preload = "auto"; B.volume = 1;
+      built = true; return true;
+    } catch (e) { return false; }
+  }
+  function prime() {   /* sblocco: un breve play muto dentro il tocco dell'utente */
+    if (primed || !build()) return; primed = true;
+    [A, B].forEach(function (a) {
+      try {
+        a.muted = true; var p = a.play();
+        if (p && p.then) p.then(function () { if (!wavMode) { a.pause(); a.currentTime = 0; } a.muted = false; }).catch(function () { a.muted = false; primed = false; });
+        else { a.pause(); a.muted = false; }
+      } catch (e) { primed = false; }
+    });
+  }
+  function startWav() {
+    if (!build()) return false;
+    try {
+      A.muted = false; A.volume = 1; A.currentTime = 0;
+      var p = A.play(); wavMode = true;
+      if (p && p.catch) p.catch(function () { wavMode = false; if (wasOn) startWA(); });   /* se il browser rifiuta, uso la sintesi Web Audio */
+      return true;
+    } catch (e) { wavMode = false; return false; }
+  }
+  function stopWav() { try { A.pause(); } catch (e) {} wavMode = false; }
+
+  /* ================= PERCORSO DI RISERVA: Web Audio ================= */
   function ensure() {
+    if (!AC) return null;
     try {
       if (!ctx) {
         ctx = new AC();
         var lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 6000;
-        var comp = ctx.createDynamicsCompressor();
-        out = ctx.createGain(); out.gain.value = 1;
+        var comp = ctx.createDynamicsCompressor(); out = ctx.createGain(); out.gain.value = 1;
         out.connect(lp); lp.connect(comp); comp.connect(ctx.destination);
       }
       if (ctx.state !== "running" && ctx.resume) { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
       return ctx;
     } catch (e) { return null; }
   }
-  var UNL = ["pointerdown", "touchstart", "pointerup", "touchend", "click", "keydown"];
-  function unlock() {
-    if (!ensure()) return;
-    try { var b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) {}
-    if (ctx.state === "running") { UNL.forEach(function (ev) { document.removeEventListener(ev, unlock, true); }); }
-  }
-  UNL.forEach(function (ev) { document.addEventListener(ev, unlock, true); });
-  /* segno l'ultimo tocco: i micro-segnali del radar si fanno da parte quando suona un altro effetto dell'app */
-  document.addEventListener("click", function () { lastTap = performance.now(); }, true);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { if (ctx && ctx.state !== "running") ensure(); sync(); } });
-  window.addEventListener("pagehide", function () { stopLoop(); });
-
-  /* ---- Suoni sintetizzati (tutti brevi e a basso volume) ---- */
-  function ping(t, f0, f1, d, vol, type) {
+  function wping(t, f0, f1, d, vol, type) {
     var o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type || "sine";
-    o.frequency.setValueAtTime(f0, t);
+    o.type = type || "sine"; o.frequency.setValueAtTime(f0, t);
     if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + d * 0.85);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.03);
   }
-  function sweepPing(t) { ping(t, 1500, 980, 0.38, 0.24, "sine"); ping(t, 3000, 1960, 0.14, 0.06, "sine"); }   /* "ping" del radar a ogni giro */
-  function ringTick(t) { if (performance.now() - lastTap < 180) return; ping(t, 2300, 2300, 0.06, 0.09, "triangle"); }  /* tick a ogni onda */
-  function laserBlip(t, up) { if (performance.now() - lastTap < 180) return; ping(t, up ? 700 : 540, up ? 1050 : 400, 0.11, 0.14, "triangle"); } /* blip del laser */
-  function powerUp(t) { ping(t, 300, 1800, 0.32, 0.14, "sawtooth"); ping(t + 0.05, 600, 2400, 0.26, 0.07, "sine"); }   /* avvio scanner */
-  function lockOn(t) { ping(t, 880, 880, 0.14, 0.18, "sine"); ping(t + 0.15, 1320, 1320, 0.26, 0.18, "sine"); }       /* punto acquisito */
-
-  /* ---- Sincronizzazione con le animazioni CSS esistenti (Web Animations API); se non disponibili, orologio interno con gli stessi tempi ---- */
+  function wSweep(t) { wping(t, 1500, 980, 0.38, 0.5, "sine"); wping(t, 3000, 1960, 0.14, 0.12, "sine"); }
+  function wTick(t) { if (performance.now() - lastTap < 180) return; wping(t, 2300, 2300, 0.06, 0.2, "triangle"); }
+  function wBlip(t, up) { if (performance.now() - lastTap < 180) return; wping(t, up ? 700 : 540, up ? 1050 : 400, 0.11, 0.3, "triangle"); }
+  function wPower(t) { wping(t, 300, 1800, 0.32, 0.3, "sawtooth"); wping(t + 0.05, 600, 2400, 0.26, 0.15, "sine"); }
+  function wLock(t) { wping(t, 880, 880, 0.14, 0.4, "sine"); wping(t + 0.15, 1320, 1320, 0.26, 0.4, "sine"); }
   function cssAnim(el, name) {
     try { var a = el.getAnimations ? el.getAnimations() : []; for (var i = 0; i < a.length; i++) { if (a[i].animationName === name) return a[i]; } } catch (e) {}
     return null;
   }
   function buildEmitters() {
     var list = [], sw = st.querySelector(".sweep"), rg = st.querySelectorAll(".ring"), i;
-    if (sw) list.push({ el: sw, name: "scSpin", dur: 2.2, delay: 0, fn: sweepPing, id: -9, a: null });
-    for (i = 0; i < rg.length; i++) list.push({ el: rg[i], name: "scRing", dur: 2.1, delay: [0, 0.7, 1.4][i] || 0, fn: ringTick, id: -9, a: null });
+    if (sw) list.push({ el: sw, name: "scSpin", dur: 2.2, delay: 0, fn: wSweep, id: -9, a: null });
+    for (i = 0; i < rg.length; i++) list.push({ el: rg[i], name: "scRing", dur: 2.1, delay: [0, 0.7, 1.4][i] || 0, fn: wTick, id: -9, a: null });
     return list;
   }
-  function secToNext(e, now) {   /* secondi al prossimo inizio di ciclo + indice di quel ciclo */
+  function secToNext(e, now) {
     var a = e.a, dur = e.dur, delay = e.delay, ct;
-    if (a && a.effect && a.effect.getTiming) {
-      try { var tm = a.effect.getTiming(); if (tm.duration) dur = tm.duration / 1000; delay = (tm.delay || 0) / 1000; } catch (x) {}
-    }
-    if (a && typeof a.currentTime === "number" && a.playState === "running") ct = a.currentTime / 1000;
-    else ct = (now - t0) / 1000;
+    if (a && a.effect && a.effect.getTiming) { try { var tm = a.effect.getTiming(); if (tm.duration) dur = tm.duration / 1000; delay = (tm.delay || 0) / 1000; } catch (x) {} }
+    ct = (a && typeof a.currentTime === "number" && a.playState === "running") ? a.currentTime / 1000 : (now - t0) / 1000;
     var t = ct - delay;
     return { rem: t < 0 ? -t : dur - (t % dur), id: Math.floor(t / dur) + 1 };
   }
-
-  function active() {
-    return !sh.hidden && !st.classList.contains("done") && sh.classList.contains("fx-scan") && !document.hidden && sndOn();
-  }
-
   function frame(now) {
     raf = 0;
     if (!active()) { sync(); return; }
-    if (ctx && ctx.state !== "running") {            /* Android: contesto sospeso → riprovo ogni secondo, senza accumulare suoni */
-      if (now - lastTry > 1000) { lastTry = now; ensure(); }
-    } else if (ctx) {
+    if (ctx && ctx.state !== "running") { if (now - lastTry > 1000) { lastTry = now; ensure(); } }
+    else if (ctx) {
       var i, e, n, T = ctx.currentTime;
-      if (pendingStart) { pendingStart = false; powerUp(T + 0.05); sweepPing(T + 0.6); }   /* avvio + primo ping subito (la scansione puo' durare poco) */
+      if (pendingStart) { pendingStart = false; wPower(T + 0.05); wSweep(T + 0.6); }
       for (i = 0; i < em.length; i++) {
         e = em[i];
         if (!e.a || e.a.playState === "finished" || now - (e.chk || 0) > 600) { e.a = cssAnim(e.el, e.name); e.chk = now; }
         n = secToNext(e, now);
         if (n.rem < HORIZON && e.id !== n.id) { e.id = n.id; e.fn(T + n.rem); }
       }
-      /* laser: un blip ogni volta che attraversa il centro, in salita e in discesa */
       var bp = parseFloat(st.style.getPropertyValue("--bp"));
       if (!isNaN(bp)) {
-        if (lastBp !== null) {
-          if (lastBp < 0.5 && bp >= 0.5) laserBlip(T, true);
-          else if (lastBp > 0.5 && bp <= 0.5) laserBlip(T, false);
-        }
+        if (lastBp !== null) { if (lastBp < 0.5 && bp >= 0.5) wBlip(T, true); else if (lastBp > 0.5 && bp <= 0.5) wBlip(T, false); }
         lastBp = bp;
       }
     }
     raf = requestAnimationFrame(frame);
   }
   function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+  function startWA() { t0 = performance.now(); lastBp = null; em = buildEmitters(); pendingStart = true; ensure(); stopLoop(); raf = requestAnimationFrame(frame); }
 
+  /* ================= ATTIVAZIONE (Android/Chrome/Safari: solo dopo un tocco) ================= */
+  var UNL = ["pointerdown", "touchstart", "pointerup", "touchend", "click", "keydown"];
+  function unlock() {
+    if (!wasOn) prime();
+    if (AC) {
+      if (!ensure()) return;
+      try { var bf = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = bf; s.connect(ctx.destination); s.start(0); } catch (e) {}
+    }
+  }
+  UNL.forEach(function (ev) { document.addEventListener(ev, unlock, true); });
+  document.addEventListener("click", function () { lastTap = performance.now(); }, true);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && ctx && ctx.state !== "running") ensure(); sync(); });
+  window.addEventListener("pagehide", function () { stopLoop(); stopWav(); });
+
+  /* ================= SINCRONIZZAZIONE CON LO SCANNER ================= */
+  function active() {
+    return !sh.hidden && !st.classList.contains("done") && sh.classList.contains("fx-scan") && !document.hidden && sndOn();
+  }
   function sync() {
     var on = active();
-    if (on && !wasOn) {                    /* la scansione parte */
-      wasOn = true; t0 = performance.now(); scanStart = t0; lastBp = null; em = buildEmitters();
-      pendingStart = true; ensure();
-      stopLoop(); raf = requestAnimationFrame(frame);
-    } else if (!on && wasOn) {             /* la scansione finisce o viene chiusa */
-      wasOn = false; stopLoop();
-      if (!sh.hidden && st.classList.contains("done") && sndOn() && ctx && ctx.state === "running" && performance.now() - scanStart > 600) lockOn(ctx.currentTime + 0.05);
+    if (on && !wasOn) {                       /* la scansione parte */
+      wasOn = true; scanStart = performance.now();
+      if (!startWav()) startWA();
+    } else if (!on && wasOn) {                /* la scansione finisce o viene chiusa */
+      wasOn = false; stopLoop(); var wasWav = wavMode; stopWav();
+      if (!sh.hidden && st.classList.contains("done") && sndOn() && performance.now() - scanStart > 600) {
+        if (wasWav && B) { try { B.muted = false; B.currentTime = 0; var p = B.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+        else if (ctx && ctx.state === "running") wLock(ctx.currentTime + 0.05);
+      }
     }
   }
   new MutationObserver(sync).observe(sh, { attributes: true, attributeFilter: ["hidden", "class"] });
