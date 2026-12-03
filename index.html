@@ -363,7 +363,7 @@ try {
 } catch (e) {}
 </script>
 <noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
-<div id="ver">versione 22.5</div>
+<div id="ver">versione 22.6</div>
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
@@ -2086,7 +2086,6 @@ try {
     function endPhoto() { sh.removeAttribute("data-photo"); sh.classList.remove("fx-photo"); }   /* la foto di Fuorigrotta sparisce subito e non può più essere riattivata */
     function close() {
       gen++; endPhoto(); sh.classList.remove("sc-single"); sh.hidden = true; document.body.classList.remove("scan-lock");
-      try { if (window.FIMLog) window.FIMLog("FIMReport.close() eseguita da: " + (new Error().stack || "").split("\n").slice(2, 4).join(" | ").replace(/\s+/g, " ")); } catch (e) {}
       window.FIMSel = null;
       if (window.FIMClearPin) window.FIMClearPin();
     }
@@ -2397,13 +2396,13 @@ try {
         $("scBody").hidden = false;   /* l'app resta utilizzabile: riprova col pulsante GPS oppure compila a mano */
       });
     }
-    $("scGpsHere").addEventListener("click", function () { if (Date.now() < (window.FIMGuardUntil || 0)) { if (window.FIMLog) window.FIMLog("«Usa la mia posizione GPS» IGNORATO (clic fantasma)"); return; } single(); });
+    $("scGpsHere").addEventListener("click", function () { if (Date.now() < (window.FIMGuardUntil || 0)) { return; } single(); });
     $("scGoOn").addEventListener("click", function () { sh.classList.remove("sc-single"); try { sh.querySelector(".box").scrollTop = 0; } catch (e) {} });
     $("scSingleClose").addEventListener("click", close);
     ["scVia", "scCiv", "scQuart"].forEach(function (id) { $(id).addEventListener("input", function () { needConfirm(false); }); });   /* correzione manuale = indirizzo verificato */
     $("scConfAddr").addEventListener("click", function () { needConfirm(false); });
     $("scCancel").addEventListener("click", close);
-    sh.addEventListener("click", function (e) { if (Date.now() < (window.FIMGuardUntil || 0)) { if (window.FIMLog) window.FIMLog("clic sullo sfondo della scheda IGNORATO (fantasma)"); return; } if (e.target === sh) close(); });
+    sh.addEventListener("click", function (e) { if (Date.now() < (window.FIMGuardUntil || 0)) { return; } if (e.target === sh) close(); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !sh.hidden) close(); });
     sh.addEventListener("change", function (e) {
       if (e.target.name === "scgrav") Array.prototype.forEach.call(sh.querySelectorAll(".grav label"), function (l) { l.classList.toggle("on", l.contains(e.target)); });
@@ -2454,7 +2453,7 @@ try {
     var _open = open;
     open = function (la, lo, o) { $("scStage").style.display = ""; _open(la, lo, o); };
     return { open: function (la, lo, o) {
-      if (Date.now() < (window.FIMGuardUntil || 0) && !(o && o.pick)) { if (window.FIMLog) window.FIMLog("FIMReport.open() BLOCCATA (clic fantasma)"); return; }   /* v22.5: dopo la scelta della strada solo la scelta stessa può aprire la scheda */
+      if (Date.now() < (window.FIMGuardUntil || 0) && !(o && o.pick)) { return; }   /* v22.5: dopo la scelta della strada solo la scelta stessa può aprire la scheda */
       open(la, lo, o); }, close: close, hold: hold, token: function () { return gen; }, endPhoto: endPhoto, coords: function () { return cur ? { lat: cur.lat, lon: cur.lon } : null; } };
   })();
 
@@ -2720,7 +2719,7 @@ try {
     }).observe($("gpsMap"), { childList: true, subtree: true });
     window.FIMClearPin = function () { if (pin) { map.removeLayer(pin); pin = null; } };
     map.on("click", function (e) {
-      if (Date.now() < (window.FIMGuardUntil || 0)) { if (window.FIMLog) window.FIMLog("clic sulla mappa Leaflet IGNORATO (fantasma)"); return; }
+      if (Date.now() < (window.FIMGuardUntil || 0)) { return; }
       window.FIMClearPin();
       pin = L.circleMarker(e.latlng, { radius: 11, color: "#ffffff", weight: 3, fillColor: "#b3261e", fillOpacity: 1 }).addTo(map);
       if (window.FIMReport) window.FIMReport.open(e.latlng.lat, e.latlng.lng);
@@ -2737,7 +2736,7 @@ try {
     if (!gpsMk) {
       ring = L.circle(ll, { radius: c.accuracy, color: "#e0201b", weight: 1, fillColor: "#e0201b", fillOpacity: 0.10, interactive: false });
       gpsMk = L.marker(ll, { pane: "gpsPane", icon: L.divIcon({ className: "meDot", html: '<span class="mePulse"></span><span class="meCore"></span>', iconSize: [36, 36], iconAnchor: [18, 18] }), keyboard: false, zIndexOffset: 10000, title: "La tua posizione" });
-      gpsMk.on("click", function () { if (Date.now() < (window.FIMGuardUntil || 0)) { if (window.FIMLog) window.FIMLog("clic sul pallino rosso IGNORATO (fantasma): lo scanner non riparte"); return; } var q = window.FIMPos(); if (!q) return; var ox, oy; try { var rc = gpsMk.getElement().getBoundingClientRect(); ox = rc.left + rc.width / 2; oy = rc.top + rc.height / 2; } catch (e) {} if (window.FIMFlow && window.FIMFlow.start(q[0], q[1], ox, oy)) return; if (window.FIM3D && window.FIM3D.open(q[0], q[1], ox, oy)) return; if (window.FIMReport) window.FIMReport.open(q[0], q[1]); }); /* v22.0: pallino rosso → scanner originale (foto ≥3 s) → immersione 3D → scansione → scheda di segnalazione */
+      gpsMk.on("click", function () { if (Date.now() < (window.FIMGuardUntil || 0)) { return; } var q = window.FIMPos(); if (!q) return; var ox, oy; try { var rc = gpsMk.getElement().getBoundingClientRect(); ox = rc.left + rc.width / 2; oy = rc.top + rc.height / 2; } catch (e) {} if (window.FIMFlow && window.FIMFlow.start(q[0], q[1], ox, oy)) return; if (window.FIM3D && window.FIM3D.open(q[0], q[1], ox, oy)) return; if (window.FIMReport) window.FIMReport.open(q[0], q[1]); }); /* v22.0: pallino rosso → scanner originale (foto ≥3 s) → immersione 3D → scansione → scheda di segnalazione */
       gpsGrp = L.layerGroup([ring, gpsMk]).addTo(map); /* unico gruppo GPS, indipendente dallo stile cartografico */
     } else { gpsMk.setLatLng(ll); ring.setLatLng(ll); ring.setRadius(c.accuracy); }
     if (gpsGrp && !map.hasLayer(gpsGrp)) gpsGrp.addTo(map);
@@ -3132,16 +3131,16 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
 #g3dMsg[hidden] { display: none; }
 .g3dRoad { pointer-events: auto; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; display: flex; flex-direction: column; align-items: center; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; font-family: system-ui, sans-serif; }
 .g3dRoad .rb { min-height: 44px; display: flex; align-items: center; max-width: 62vw; padding: 6px 14px; border-radius: 22px; background: #8e1fc9; color: #fff; border: 3px solid #fff; font-weight: 800; font-size: 15px; line-height: 1.15; text-align: center; box-shadow: 0 0 14px 3px rgba(190,60,255,.75), 0 3px 10px rgba(0,0,0,.6); }
-.g3dRoad .rb, .g3dRoad .rs, .g3dRoad .rd { pointer-events: none; }
+.g3dRoad .rs { pointer-events: none; }
+.g3dRoad .rb, .g3dRoad .rd { pointer-events: auto; }   /* v22.6: l'area toccabile è la sola etichetta (e il pallino): i riquadri delle tre strade non si sovrappongono più */
 .g3dRoad .rs { width: 3px; background: #fff; box-shadow: 0 0 6px rgba(255,255,255,.9); }
 .g3dRoad .rd { width: 14px; height: 14px; border-radius: 50%; background: #e0201b; border: 3px solid #fff; box-sizing: border-box; }
 /* v22.5 – le tre strade sono pulsanti HTML sopra la mappa (NON più marker dentro il contenitore di MapLibre), posizionati a ogni frame con map.project() */
 #g3dRoads { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
-#g3dRoads .g3dRoad { position: absolute; left: 0; top: 0; margin: 0; padding: 10px 12px 0; touch-action: none; will-change: transform; pointer-events: auto; }
+#g3dRoads .g3dRoad { position: absolute; left: 0; top: 0; margin: 0; padding: 0; touch-action: none; will-change: transform; pointer-events: none; }
 /* v22.5 – scudo trasparente: dopo il tocco assorbe il clic fantasma di Android, così non raggiunge né la mappa Leaflet né i pulsanti della scheda */
 #fimShield { position: fixed; inset: 0; z-index: 99998; background: transparent; touch-action: none; }
 #fimShield[hidden] { display: none; }
-#fimDiag { position: fixed; left: 0; right: 0; top: 0; z-index: 99999; margin: 0; padding: 3px 6px; max-height: 34vh; overflow: hidden; pointer-events: none; background: rgba(0,0,0,.72); color: #7CFC7C; font: 10px/1.25 monospace; white-space: pre-wrap; word-break: break-all; }
 #g3dMsg .mrow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 #g3dMsg button { margin-top: 10px; padding: 10px 18px; border-radius: 10px; border: 2px solid #fff; background: #d81f18; color: #fff; font-weight: 800; }
 #g3d .maplibregl-ctrl-top-right { top: calc(max(10px, env(safe-area-inset-top)) + 0px); }
@@ -3152,20 +3151,7 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
 @keyframes g3dP { 0% { transform: scale(.25); opacity: .95; } 100% { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .g3dPulse { animation: none; opacity: .5; } #g3dRadar .sw { animation-duration: 4s; } }
 </style>
-<script>
-/* v22.5 – DIAGNOSTICA TEMPORANEA (DIAG = false per spegnerla). Mostra in alto le ultime righe e scrive anche in console. */
-(function () {
-  var DIAG = true, lines = [], panel = null, t0 = Date.now();
-  window.FIMGuardUntil = 0; window.FIMSel = null;
-  window.FIMLog = function (m) {
-    var s = ((Date.now() - t0) / 1000).toFixed(2) + " " + m;
-    try { console.log("[FIM 22.5] " + s); } catch (e) {}
-    if (!DIAG) return; lines.push(s); if (lines.length > 16) lines.shift();
-    try { if (!panel) { panel = document.createElement("pre"); panel.id = "fimDiag"; (document.body || document.documentElement).appendChild(panel); } panel.textContent = lines.join("\n"); } catch (e) {}
-  };
-  window.FIMLog("diagnostica 22.5 attiva");
-})();
-</script>
+<script>window.FIMGuardUntil = 0; window.FIMSel = null;   /* v22.6: protezione anti clic fantasma */</script>
 <div id="fimShield" hidden aria-hidden="true"></div>
 <div id="g3d" hidden role="dialog" aria-modal="true" aria-label="Vista 3D e scanner della tua posizione">
   <div id="g3dRadar" aria-hidden="true"><i class="rg"></i><i class="sw"></i></div>
@@ -3347,75 +3333,92 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
       var all = roadsOf((lastR.alts || []).concat(ext || [])); all.length ? showRoads(all) : failRoads("Nessuna strada vicina trovata su OpenStreetMap. Apri la segnalazione e scrivi la via.");
     });
   }
-  /* v22.5 – CAUSA DEL PROBLEMA 22.4: le strade erano marker MapLibre dentro il contenitore della mappa (stesso albero di eventi dei gesti della mappa, che si muove a ogni frame).
-     Ora sono pulsanti HTML in #g3dRoads (z-index 9, sopra la mappa), riposizionati a ogni frame con map.project(): seguono la telecamera anche mentre si muove. */
+  /* v22.6 – Le tre strade sono pulsanti HTML in #g3dRoads (sopra la mappa, z-index 9), riposizionati a ogni frame con map.project(): seguono la telecamera anche in movimento.
+     Difetto trovato nella 22.5: ogni pulsante occupava l'intero riquadro etichetta+asta e i riquadri delle tre strade si sovrapponevano, quindi il tocco andava alla strada "sopra".
+     Ora il tocco è riconosciuto per COORDINATE: l'evento di pressione (pointerdown/touchstart/mousedown) viene intercettato sul documento prima della mappa, si cerca l'etichetta toccata
+     (a pari merito vince quella con il centro più vicino) e la selezione parte subito, senza dipendere da quale elemento riceva il tocco. */
   function placeRoads() {
-    if (!map) return;
-    roadMk.forEach(function (r) { try { var p = map.project([r.lon, r.lat]); r.el.style.transform = "translate3d(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px,0) translate(-50%,-100%)"; } catch (e) {} });
+    if (!map) return; var W = ROOT.clientWidth;
+    roadMk.forEach(function (r) {
+      try {
+        var p = map.project([r.lon, r.lat]);
+        r.el.style.transform = "translate3d(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px,0) translate(-50%,-100%)";
+        var w = r.rb.offsetWidth || 0, dx = 0;   /* l'etichetta resta sempre dentro lo schermo; asta e pallino restano sul punto reale */
+        if (w) { var l = p.x - w / 2, rr = p.x + w / 2; if (l < 6) dx = 6 - l; else if (rr > W - 6) dx = (W - 6) - rr; }
+        if (dx !== r.dx) { r.dx = dx; r.rb.style.transform = dx ? "translateX(" + dx.toFixed(1) + "px)" : ""; }
+      } catch (e) {}
+    });
   }
   function loopRoads() { if (!roadMk.length || ROOT.hidden || !map) { roadRaf = 0; return; } placeRoads(); roadRaf = requestAnimationFrame(loopRoads); }
   function showRoads(list) {
-    var box = $("g3dRoads"), stems = [26, 74, 122], pts = [[GPS0.lon, GPS0.lat]];
+    var box = $("g3dRoads"), stems = [26, 94, 162], pts = [[GPS0.lon, GPS0.lat]];   /* aste di altezza diversa: le tre etichette stanno su altezze diverse */
     msg(""); clearRoads(); roadsBusy = true;
     list.forEach(function (a, i) {
       var el = document.createElement("button"); el.type = "button"; el.className = "g3dRoad"; el.setAttribute("aria-label", "Seleziona " + a.n);
       var b = document.createElement("span"), st = document.createElement("span"), dt = document.createElement("span"); b.className = "rb"; st.className = "rs"; dt.className = "rd";
       b.textContent = a.n + (a.d != null ? " · " + Math.round(a.d) + " m" : ""); st.style.height = stems[i] + "px"; el.appendChild(b); el.appendChild(st); el.appendChild(dt);
-      bindPick(el, a.n); box.appendChild(el);
-      roadMk.push({ el: el, lon: a.p[1], lat: a.p[0], n: a.n, remove: function () { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e) {} } });
+      el.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); pickRoad(a.n, false); });   /* tastiera / accessibilità / riserva */
+      el.addEventListener("pointerup", function (ev) { ev.stopPropagation(); pickRoad(a.n, false); }, { passive: true });   /* riserva se la pressione non fosse stata riconosciuta */
+      box.appendChild(el);
+      roadMk.push({ el: el, rb: b, dt: dt, lon: a.p[1], lat: a.p[0], n: a.n, dx: 0, remove: function () { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e) {} } });
       pts.push([a.p[1], a.p[0]]);
     });
-    window.FIMLog("strade HTML create (" + roadMk.length + "): " + roadMk.map(function (r) { return r.n; }).join(" | "));
     placeRoads(); roadRaf = requestAnimationFrame(loopRoads);
     var w = Math.min.apply(null, pts.map(function (q) { return q[0]; })), e2 = Math.max.apply(null, pts.map(function (q) { return q[0]; })), sx = Math.min.apply(null, pts.map(function (q) { return q[1]; })), nx = Math.max.apply(null, pts.map(function (q) { return q[1]; }));
-    try { map.fitBounds([[w, sx], [e2, nx]], { padding: { top: 230, bottom: 210, left: 50, right: 50 }, maxZoom: 18, pitch: 50, bearing: map.getBearing(), duration: rm ? 0 : 1100 }); } catch (e) {}
+    try { map.fitBounds([[w, sx], [e2, nx]], { padding: { top: 260, bottom: 210, left: 50, right: 50 }, maxZoom: 18, pitch: 50, bearing: map.getBearing(), duration: rm ? 0 : 1100 }); } catch (e) {}
     stat("👆 Tocca la strada giusta sulla mappa");
   }
-  /* v22.5 – Selezione con UN SOLO tocco. Il primo evento che arriva (pointerup, touchend o click) vince, gli altri vengono ignorati da pickRoad (picking).
-     Anti "clic fantasma": per GHOST_MS dopo la scelta (1) il documento scarta in fase di cattura ogni evento di tocco/mouse/clic, (2) uno scudo trasparente a tutto schermo
-     sta sopra la scheda appena aperta, (3) per GUARD_MS le funzioni che avviano scanner/foto/radar (clic sulla mappa Leaflet, pallino rosso, FIMFlow.start, «Usa la mia posizione GPS»,
-     sfondo della scheda, FIM3D.open) rifiutano di partire. Causa 22.4: la scheda con pointer-events:none lasciava cadere il clic fantasma sulla mappa Leaflet sottostante. */
-  var GHOST_MS = 900, GUARD_MS = 1800;
-  ["click", "dblclick", "mousedown", "mouseup", "touchstart", "touchmove", "touchend", "touchcancel", "pointerdown", "pointerup", "contextmenu"].forEach(function (t) {
+  function roadAt(x, y) {   /* strada toccata, per coordinate: etichetta o pallino con 12 px di margine; a pari merito vince il centro più vicino */
+    var best = null, bd = 1e9;
+    roadMk.forEach(function (r) {
+      [r.rb, r.dt].forEach(function (n) {
+        var b = n.getBoundingClientRect(); if (!b.width || !b.height) return;
+        if (x >= b.left - 12 && x <= b.right + 12 && y >= b.top - 12 && y <= b.bottom + 12) { var d = Math.hypot(x - (b.left + b.width / 2), y - (b.top + b.height / 2)); if (d < bd) { bd = d; best = r; } }
+      });
+    });
+    return best;
+  }
+  /* v22.6 – Anti "clic fantasma". Dopo la scelta: (1) il documento scarta in fase di cattura ogni evento di tocco/mouse/clic finché il dito è giù e per 0,7 s dopo il rilascio,
+     (2) uno scudo trasparente a tutto schermo sta sopra la scheda appena aperta, (3) per tutto il tempo le funzioni che avviano scanner/foto/radar (clic sulla mappa Leaflet, pallino rosso,
+     FIMFlow.start, «Usa la mia posizione GPS», sfondo della scheda, FIM3D.open) rifiutano di partire. Limite massimo 3 s. */
+  var fingerDown = false, holdT = 0;
+  function hideShield() { try { $("fimShield").hidden = true; } catch (e) {} }
+  function endHold() { fingerDown = false; clearTimeout(holdT); ghostUntil = Date.now() + 700; window.FIMGuardUntil = Date.now() + 1500; clearTimeout(shT); shT = setTimeout(hideShield, 800); }
+  var REL = { pointerup: 1, pointercancel: 1, touchend: 1, touchcancel: 1, mouseup: 1 };
+  ["click", "dblclick", "mousedown", "mouseup", "touchstart", "touchmove", "touchend", "touchcancel", "pointerdown", "pointermove", "pointerup", "pointercancel", "contextmenu"].forEach(function (t) {
     document.addEventListener(t, function (ev) {
       if (Date.now() >= ghostUntil) return;
       if (ev.cancelable) ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
-      if (t === "click" || t === "touchend" || t === "mouseup") { try { window.FIMLog("evento residuo BLOCCATO: " + t + " su " + ((ev.target && (ev.target.id || ev.target.className || ev.target.tagName)) || "?")); } catch (e) {} }
+      if (fingerDown && REL[t]) endHold();
     }, { capture: true, passive: false });
   });
   ["click", "mousedown", "mouseup", "touchstart", "touchend", "pointerdown", "pointerup", "contextmenu"].forEach(function (t) {
     $("fimShield").addEventListener(t, function (ev) { if (ev.cancelable) ev.preventDefault(); ev.stopPropagation(); }, { passive: false });
   });
-  function bindPick(el, name) {
-    var px = 0, py = 0, pd = false, tx = 0, ty = 0;
-    function tap(ev, kind) { window.FIMLog("TOCCO rilevato (" + kind + ") su «" + name + "», target=" + ((ev.target && (ev.target.className || ev.target.tagName)) || "?")); pickRoad(name); }
-    ["mousedown", "dblclick", "contextmenu", "wheel"].forEach(function (t) { el.addEventListener(t, function (ev) { ev.stopPropagation(); }, { passive: true }); });
-    el.addEventListener("pointerdown", function (ev) { ev.stopPropagation(); px = ev.clientX; py = ev.clientY; pd = true; try { el.setPointerCapture(ev.pointerId); } catch (e) {} window.FIMLog("pointerdown su «" + name + "» (" + (ev.pointerType || "?") + ")"); }, { passive: true });
-    el.addEventListener("pointerup", function (ev) { ev.stopPropagation(); if (!pd) return; pd = false; if (Math.abs(ev.clientX - px) < 40 && Math.abs(ev.clientY - py) < 40) tap(ev, "pointerup"); }, { passive: true });
-    el.addEventListener("pointercancel", function () { pd = false; window.FIMLog("pointercancel su «" + name + "» (il browser ha preso il gesto: scatta il riserva touchend)"); }, { passive: true });
-    el.addEventListener("touchstart", function (ev) { ev.stopPropagation(); var t = ev.touches[0]; if (t) { tx = t.clientX; ty = t.clientY; } }, { passive: true });
-    el.addEventListener("touchend", function (ev) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); var t = ev.changedTouches[0]; if (!t || (Math.abs(t.clientX - tx) < 40 && Math.abs(t.clientY - ty) < 40)) tap(ev, "touchend"); }, { passive: false });   /* preventDefault: niente clic sintetico dopo il tocco */
-    el.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); tap(ev, "click"); });   /* mouse, tastiera, accessibilità */
-  }
-  function pickRoad(name) {   /* 1) memorizza la strada 2) blocca gli eventi residui 3) chiude la 3D 4) apre SUBITO la scheda con la via compilata; coordinate GPS originali */
-    if (picking) { window.FIMLog("tocco ignorato: selezione già in corso"); return; }
-    if (!GPS0 || ROOT.hidden || !name) { window.FIMLog("pickRoad rifiutata (GPS0/mappa/nome assenti)"); return; }
-    picking = true; ghostUntil = Date.now() + GHOST_MS; window.FIMGuardUntil = Date.now() + GUARD_MS;
+  ["pointerdown", "touchstart", "mousedown"].forEach(function (t) {   /* pressione sulla strada: selezione immediata, prima che la mappa veda il gesto */
+    document.addEventListener(t, function (ev) {
+      if (ROOT.hidden || picking || !roadMk.length) return;
+      var pt = (ev.touches && ev.touches[0]) || ev, r = roadAt(pt.clientX, pt.clientY); if (!r) return;
+      if (ev.cancelable) ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      pickRoad(r.n, true);
+    }, { capture: true, passive: false });
+  });
+  function pickRoad(name, down) {   /* 1) memorizza la strada 2) blocca gli eventi residui 3) chiude la 3D 4) apre SUBITO la scheda con la via compilata; coordinate GPS originali */
+    if (picking || !GPS0 || ROOT.hidden || !name) return;
+    picking = true; fingerDown = !!down; clearTimeout(holdT);
+    ghostUntil = Date.now() + (down ? 3000 : 900); window.FIMGuardUntil = Date.now() + (down ? 3500 : 1800);
+    if (down) holdT = setTimeout(endHold, 3000); else { clearTimeout(shT); shT = setTimeout(hideShield, 1000); }
     window.FIMAddrPick = { lat: GPS0.lat, lon: GPS0.lon, via: name };   /* salvata PRIMA di chiudere la mappa */
     window.FIMSel = { via: name, t: Date.now() };
-    window.FIMLog("STRADA SELEZIONATA: «" + name + "»");
-    var R = lastR, la = GPS0.lat, lo = GPS0.lon, healed = false;
-    try { var sd = $("fimShield"); sd.hidden = false; clearTimeout(shT); shT = setTimeout(function () { sd.hidden = true; }, GHOST_MS + 100); } catch (e) {}
+    var R = lastR, la = GPS0.lat, lo = GPS0.lon, healed = false, opts = { fast: true, noScan: true, R: R, pick: true };
+    try { $("fimShield").hidden = false; } catch (e) {}
     try { requestClose(); } catch (e) { try { ROOT.hidden = true; document.body.classList.remove("g3d-open"); } catch (e2) {} }
-    window.FIMLog("mappa 3D chiusa, scanner " + (scanning ? "ATTIVO (anomalia)" : "fermo"));
-    var opts = { fast: true, noScan: true, R: R, pick: true };
-    try { window.FIMReport.open(la, lo, opts); window.FIMLog("funzione di apertura eseguita: FIMReport.open(pick)"); }
-    catch (e) { window.FIMLog("ERRORE in FIMReport.open: " + e.message); try { var sh = $("scanSheet"); sh.hidden = false; $("scBody").hidden = false; $("scVia").value = name; } catch (e3) {} }
-    [0, 350, 1000, 2500].forEach(function (ms) {
+    try { window.FIMReport.open(la, lo, opts); }
+    catch (e) { try { var sh0 = $("scanSheet"); sh0.hidden = false; $("scBody").hidden = false; $("scVia").value = name; } catch (e3) {} }
+    [350, 1200].forEach(function (ms) {   /* rete di sicurezza: se qualcosa chiude la scheda o cambia la via nel primo secondo, la riapro con la strada scelta */
       setTimeout(function () {
-        var sh = $("scanSheet"), via = $("scVia").value;
-        window.FIMLog("verifica +" + ms + " ms: scheda " + (sh.hidden ? "CHIUSA" : "aperta") + ", VIA=«" + via + "», mappa3D " + (ROOT.hidden ? "chiusa" : "APERTA") + ", scanner " + (scanning ? "ATTIVO" : "fermo"));
-        if (ms <= 1000 && !healed && (sh.hidden || via !== name)) { healed = true; window.FIMLog("ANOMALIA: la scheda è stata chiusa o la via cambiata → riapro con «" + name + "»"); try { window.FIMReport.open(la, lo, opts); } catch (e) {} }
+        var sh = $("scanSheet");
+        if (!healed && (sh.hidden || $("scVia").value !== name)) { healed = true; try { window.FIMReport.open(la, lo, opts); } catch (e) {} }
       }, ms);
     });
   }
@@ -3519,7 +3522,7 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
   }
 
   function open(la, lo, ox, oy) {
-    if (Date.now() < (window.FIMGuardUntil || 0)) { window.FIMLog("FIM3D.open() BLOCCATA (clic fantasma)"); return true; }
+    if (Date.now() < (window.FIMGuardUntil || 0)) { return true; }
     if (!isFinite(la) || !isFinite(lo)) return false;
     GPS0 = Object.freeze({ lat: la, lon: lo }); cur = { lat: la, lon: lo }; lastLook = null; lastR = null; lookErr = false; lookP = null; roadMk = []; roadsBusy = false; picking = false; window.FIMSel = null; tiltTop = false; $("g3dTilt").textContent = "⛰️";
     var W = window.innerWidth, H = window.innerHeight;
@@ -3548,7 +3551,7 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
   window.FIM3D = { open: open, close: requestClose, gps: function () { return GPS0; } };
   /* v22.0 – Flusso: pallino rosso → scanner originale con foto (≥3 s reali) → immersione 3D → scansione → scheda di segnalazione */
   window.FIMFlow = { start: function (la, lo, ox, oy) {
-    if (Date.now() < (window.FIMGuardUntil || 0)) { if (window.FIMLog) window.FIMLog("FIMFlow.start() BLOCCATA: lo scanner non riparte"); return true; }
+    if (Date.now() < (window.FIMGuardUntil || 0)) { return true; }
     if (!window.FIMReport || !window.FIMReport.hold) return false;
     var GPS = Object.freeze({ lat: la, lon: lo });   /* coordinate GPS reali del telefono, congelate: nessuna fase del flusso può modificarle */
     var R = window.FIMRadarAudio; if (R) R.flowStart();   /* dentro il tocco sul pallino: sblocca l'audio e avvia il suono continuo */
@@ -3556,7 +3559,7 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
       window.FIMReport.endPhoto();   /* 1,5 s trascorsi: la foto sparisce del tutto PRIMA dell'immersione */
       if (!window.FIM3D.open(GPS.lat, GPS.lon, ox, oy)) { if (R) R.stop(); window.FIMReport.open(GPS.lat, GPS.lon); return; }
       var sh = $("scanSheet"), tk = window.FIMReport.token(); sh.style.transition = "opacity .7s"; sh.style.opacity = "0";   /* dissolvenza del solo radar (senza foto) verso la mappa */
-      setTimeout(function () { if (window.FIMReport.token() === tk && !window.FIMSel) window.FIMReport.close(); else if (window.FIMLog) window.FIMLog("timer di dissolvenza: scheda NON chiusa"); sh.style.opacity = ""; sh.style.transition = ""; }, 750);   /* v22.4: se nel frattempo si è aperta la segnalazione, questo timer non la chiude */
+      setTimeout(function () { if (window.FIMReport.token() === tk && !window.FIMSel) window.FIMReport.close(); else sh.style.opacity = ""; sh.style.transition = ""; }, 750);   /* v22.4: se nel frattempo si è aperta la segnalazione, questo timer non la chiude */
     }, function () { if (R) R.stop(); });   /* scanner chiuso dall'utente: il suono si ferma */
     return true;
   } };
