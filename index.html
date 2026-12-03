@@ -363,7 +363,7 @@ try {
 } catch (e) {}
 </script>
 <noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
-<div id="ver">versione 23.0</div>
+<div id="ver">versione 24.0</div>
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
@@ -2129,15 +2129,17 @@ try {
     }
     async function vicine(lat, lon, rad) {
       var q = '[out:json][timeout:15];way(around:' + (rad || 70) + ',' + lat + ',' + lon + ')["highway"]["name"];out geom tags 40;';
-      var eps = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"], els = null;
-      for (var i = 0; i < eps.length && !els; i++) {
-        try {
-          var ac = new AbortController(), tmo = setTimeout(function () { ac.abort(); }, 6000);
-          var r = await fetch(eps[i], { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ac.signal });
-          clearTimeout(tmo);
-          if (r.ok) els = (await r.json()).elements || [];
-        } catch (e) {}
-      }
+      var eps = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+      var els = await new Promise(function (res) {   /* v24.0: endpoint in parallelo (prima in sequenza: 3 x 6 s superavano il limite di 12 s e le strade non arrivavano mai) */
+        var left = eps.length, fin = false;
+        eps.forEach(function (ep) {
+          var ac = new AbortController(), tmo = setTimeout(function () { ac.abort(); }, 9000);
+          fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ac.signal })
+            .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+            .then(function (j) { clearTimeout(tmo); if (!fin) { fin = true; res(j.elements || []); } })
+            .catch(function () { clearTimeout(tmo); if (--left === 0 && !fin) res(null); });
+        });
+      });
       if (!els) return [];
       var seen = {};
       els.forEach(function (e) {
@@ -2206,8 +2208,8 @@ try {
       }
       else { try { var ph = await withT(qrPhoton(lat, lon), 6000, null); var ps = (ph || []).filter(function (x) { return x.street; })[0]; if (ps) via = ps.street; } catch (e) {} }
       var alts = list.slice(0, 8).map(function (o) { return { n: o.n, d: o.d, p: o.p, mn: o.mn }; });
-      if (!alts.length) { try { var ph2 = await withT(qrPhoton(lat, lon), 6000, null), seenS = {}; (ph2 || []).forEach(function (x) { if (x.street && !seenS[x.street]) { seenS[x.street] = 1; alts.push({ n: x.street, d: null }); } }); alts = alts.slice(0, 8); } catch (e) {} }
-      if (nroad && !alts.some(function (o) { return qrViaMatch(qrViaKey(o.n), nk); })) alts.push({ n: nroad, d: null });
+      if (!alts.length) { try { var ph2 = await withT(qrPhoton(lat, lon), 6000, null), seenS = {}; (ph2 || []).forEach(function (x) { if (x.street && !seenS[x.street]) { seenS[x.street] = 1; alts.push({ n: x.street, d: (x.lat != null ? Math.round(dist(lat, lon, x.lat, x.lon)) : null), p: (x.lat != null ? [x.lat, x.lon] : null) }); } }); alts = alts.slice(0, 8); } catch (e) {} }
+      if (nroad && !alts.some(function (o) { return qrViaMatch(qrViaKey(o.n), nk); })) alts.push({ n: nroad, d: (d && d.lat != null) ? Math.round(dist(lat, lon, +d.lat, +d.lon)) : null, p: (d && d.lat != null) ? [+d.lat, +d.lon] : null });
       var loc = a.suburb || a.neighbourhood || a.quarter || a.city_district || a.hamlet || a.village || a.town || a.city || "";
       var same = !!(nroad && via && qrViaMatch(qrViaKey(nroad), qrViaKey(via))), civ = "", civSure = false, tv = null;
       if (via) {
@@ -2247,12 +2249,26 @@ try {
     }
     var addrOk = true;
     function needConfirm(on) { addrOk = !on; $("scConfRow").hidden = !on; }
-    function drawVie() { $("scVie").innerHTML = ""; }   /* v23.0: nessun elenco/maschera di strade: la scelta avviene solo sulla mappa 3D */
+    function top3(list) {   /* v24.0: le 3 strade più vicine (prima le non pedonali) */
+      var l = (list || []).filter(function (o) { return o && o.n; }), seen = {}; l = l.filter(function (o) { if (seen[o.n]) return false; seen[o.n] = 1; return true; });
+      var dd = function (o) { return o.d == null ? 1e9 : o.d; }, f = function (x, y) { return dd(x) - dd(y); };
+      return l.filter(function (o) { return !o.mn; }).sort(f).concat(l.filter(function (o) { return o.mn; }).sort(f)).slice(0, 3);
+    }
+    function drawVie(list) {
+      var box = $("scVie"); box.innerHTML = ""; var l = top3(list); if (!l.length) return;
+      var lab = document.createElement("div"); lab.className = "meta"; lab.textContent = "Strada non certa: tocca quella giusta"; box.appendChild(lab);
+      var row = document.createElement("div"); row.className = "row"; box.appendChild(row);
+      l.forEach(function (o) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = o.n + (o.d != null ? " · " + Math.round(o.d) + " m" : "");
+        b.addEventListener("click", function () { var tv = setVia(o.n, {}); if (tv) $("scQuart").value = tv.q.nome; needConfirm(false); civicoPer(o.n); sh.classList.remove("sc-single"); try { sh.querySelector(".box").scrollTop = 0; } catch (e) {} });
+        row.appendChild(b);
+      });
+    }
     /* v22.2 – Presentazione del risultato (usata da scanner Modalità B, GPS singolo Modalità A e «Riprova»). Le coordinate GPS restano quelle originali. */
     function present(R, lat, lon, opts) {
       var R2 = R, via = R.via, tv = null, pk = window.FIMAddrPick, fromPick = false;
       if (pk && pk.via && dist(lat, lon, pk.lat, pk.lon) < 30) { via = pk.via; fromPick = true; }   /* strada scelta dall'utente nella vista 3D */
-      var suggerita = ""; if (via && !fromPick && !R.certain && !(opts && opts.gps)) { suggerita = via; via = ""; }   /* v23.0: con il pulsante GPS la strada individuata va comunque nel campo VIA */   /* v22.0: posizione incerta → nessuna strada scelta in automatico, l'utente sceglie tra le alternative */
+      var suggerita = ""; if (via && !fromPick && !R.certain && !(opts && opts.gps && !opts.single)) { suggerita = via; via = ""; }   /* v23.0: con il pulsante GPS la strada individuata va comunque nel campo VIA */   /* v22.0: posizione incerta → nessuna strada scelta in automatico, l'utente sceglie tra le alternative */
       fillArea(S.areaId || (CUR.aree[0] && CUR.aree[0].id));
       $("scCoords").textContent = "📍 " + lat.toFixed(6) + ", " + lon.toFixed(6) + (R.acc ? " · precisione ±" + Math.round(R.acc) + " m" : "") + (R.loc ? " · " + R.loc : "");   /* le coordinate GPS originali restano sempre queste */
       if (via) {
@@ -2264,7 +2280,7 @@ try {
       } else { $("scQuart").value = R.loc || ""; $("scCivMsg").textContent = "Numero civico non identificato con certezza. Seleziona o conferma la posizione." + (R.alts.length ? " Scegli la strada qui sotto." : " Nessuna alternativa trovata: scrivi la via a mano."); }
       var viaCerta = !!via && (fromPick || R.certain);
       needConfirm(!viaCerta || (!fromPick && !R.civSure));   /* indirizzo incerto: l'utente deve verificarlo o correggerlo prima di salvare */
-      drawVie(R.alts, !!via);
+      drawVie((opts && opts.pick) ? [] : R.alts);
       $("scStage").classList.add("done");
       $("scStatus").textContent = via ? (viaCerta ? "Punto riconosciuto: " + via : "Strada da confermare: " + via) : (R.alts.length ? "Posizione incerta: scegli la strada" : "Punto acquisito: scrivi la via");
       if (!R.hasData) $("scCoords").textContent += " · indirizzo non trovato: scrivilo a mano";
@@ -2379,7 +2395,7 @@ try {
         Promise.all([rP, minP]).then(function (rr) {
           if (my !== gen) return;
           stopFx();
-          present(rr[0], lat, lon, { gps: true });   /* apre «Segnala un problema» con la VIA compilata (se trovata); se manca, si apre comunque */
+          present(rr[0], lat, lon, { gps: true, single: !rr[0].certain && top3(rr[0].alts).length > 0 });   /* apre «Segnala un problema» con la VIA compilata (se trovata); se manca, si apre comunque */
         });
       }, function (e) {
         if (my !== gen) return;
@@ -3298,10 +3314,10 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
     var decide = function () { if (ROOT.hidden) return; if (lastR && lastR.certain) toReport(); else { maybeRoads(); if (roadMk.length) stat("👆 Tocca la strada giusta sulla mappa"); } };
     if (lastR || lookErr) decide(); else { stat("Cerco l'indirizzo…"); if (lookP) lookP.then(decide, decide); }
   }
-  function roadsOf(list) {
+  function roadsOf(list) {   /* v24.0: d mancante non rompe più l'ordinamento */
     var l = (list || []).filter(function (a) { return a && a.p && isFinite(a.p[0]) && isFinite(a.p[1]); });
     var seen = {}; l = l.filter(function (a) { if (seen[a.n]) return false; seen[a.n] = 1; return true; });
-    var maj = l.filter(function (a) { return !a.mn; }).sort(function (a, b) { return a.d - b.d; }), mi = l.filter(function (a) { return a.mn; }).sort(function (a, b) { return a.d - b.d; });
+    var maj = l.filter(function (a) { return !a.mn; }).sort(function (a, b) { return (a.d == null ? 1e9 : a.d) - (b.d == null ? 1e9 : b.d); }), mi = l.filter(function (a) { return a.mn; }).sort(function (a, b) { return (a.d == null ? 1e9 : a.d) - (b.d == null ? 1e9 : b.d); });
     return maj.concat(mi).slice(0, 3);
   }
   function clearRoads() { try { cancelAnimationFrame(roadRaf); } catch (e) {} roadRaf = 0; roadMk.forEach(function (m) { try { m.remove(); } catch (e) {} }); roadMk = []; roadsBusy = false; }
