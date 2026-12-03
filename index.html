@@ -2301,7 +2301,8 @@ try {
       if (fast && (nsc || cacheReady(lat, lon))) $("scStage").classList.add("done");   /* v22.0: dati già pronti dopo lo scanner 3D → direttamente la scheda di segnalazione, senza rifare la scansione */
       sh.hidden = false; document.body.classList.add("scan-lock");
       var minT = fast ? Promise.resolve() : new Promise(function (r) { setTimeout(r, 1700); });
-      var Rp = nsc ? Promise.resolve((opts && opts.R) || emptyR()) : resolveCached(lat, lon).catch(function () { return emptyR(); });
+      if (nsc) { present((opts && opts.R) || emptyR(), lat, lon, opts); return; }   /* v22.3: apertura DIRETTA, nello stesso istante del tocco: nessuna schermata intermedia */
+      var Rp = resolveCached(lat, lon).catch(function () { return emptyR(); });
       Promise.all([Rp, minT]).then(function (res) {
         if (my !== gen) return;
         present(res[0], lat, lon, opts);
