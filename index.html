@@ -363,7 +363,7 @@ try {
 } catch (e) {}
 </script>
 <noscript><p style="padding:16px;font:16px sans-serif">Attiva JavaScript nelle impostazioni dell'app.</p></noscript>
-<div id="ver">versione 22.6</div>
+<div id="ver">versione 22.9</div>
 <div class="wrap">
   <header class="top">
     <h1 id="hTitle">Fuorigrotta</h1>
@@ -2232,6 +2232,7 @@ try {
     window.FIMAddr = { resolve: resolveCached, roads: function (lat, lon) { return withT(vicine(lat, lon, 160), 12000, []).catch(function () { return []; }); } };   /* v22.3: strade vicine (raggio 160 m) con il punto più vicino, per la mappa 3D */
     /* v22.0 – Scanner originale di Fuorigrotta (foto, radar, suoni) tenuto aperto per almeno `ms` millisecondi REALI, misurati da quando l'effetto a schermo intero è davvero a video. Poi chiama done(). */
     function hold(lat, lon, ms, done, onCancel) {
+      sh.style.opacity = ""; sh.style.transition = "";
       var my = ++gen; cur = { lat: lat, lon: lon };
       sh.setAttribute("data-photo", "1");   /* unica apparizione della foto: solo questo scanner iniziale */
       $("scBody").hidden = true; $("scDone").hidden = true; $("scStage").style.display = ""; $("scStage").classList.remove("done"); $("scStatus").textContent = "Scansione del punto…";
@@ -2294,7 +2295,7 @@ try {
       resolveCached(la, lo).catch(function () { return emptyR(); }).then(function (R) { if (my !== gen) return; present(R, la, lo, { single: single }); });
     }
     function open(lat, lon, opts) {
-      var fast = !!(opts && opts.fast), my = ++gen; endPhoto(); sh.classList.remove("sc-single"); cur = { lat: lat, lon: lon };   /* le coordinate GPS originali non cambiano mai */ voce = null; macroIdx = -1; files = []; lastId = null;
+      var fast = !!(opts && opts.fast), my = ++gen; sh.style.opacity = ""; sh.style.transition = ""; endPhoto(); sh.classList.remove("sc-single"); cur = { lat: lat, lon: lon };   /* le coordinate GPS originali non cambiano mai */ voce = null; macroIdx = -1; files = []; lastId = null;
       $("scThumbs").innerHTML = ""; $("scAltro").value = ""; tipoLbl(); try { $("scKey").value = localStorage.getItem(qrKeyName) || ""; } catch (e) {} info("Scatta una foto: l'app riconosce il tipo di problema da sola. Se sbaglia, correggi tu qui sotto."); $("scNota").value = ""; $("scErr").hidden = true; $("scVie").innerHTML = ""; $("scCivMsg").textContent = ""; $("scQuart").value = ""; needConfirm(false);
       Array.prototype.forEach.call(sh.querySelectorAll('input[name="scgrav"]'), function (r) { r.checked = r.value === "media"; r.parentNode.classList.toggle("on", r.value === "media"); });
       drawMacro(); drawVoci();
@@ -3559,7 +3560,7 @@ body.g3d-open { overflow: hidden; overscroll-behavior: none; }
       window.FIMReport.endPhoto();   /* 1,5 s trascorsi: la foto sparisce del tutto PRIMA dell'immersione */
       if (!window.FIM3D.open(GPS.lat, GPS.lon, ox, oy)) { if (R) R.stop(); window.FIMReport.open(GPS.lat, GPS.lon); return; }
       var sh = $("scanSheet"), tk = window.FIMReport.token(); sh.style.transition = "opacity .7s"; sh.style.opacity = "0";   /* dissolvenza del solo radar (senza foto) verso la mappa */
-      setTimeout(function () { if (window.FIMReport.token() === tk && !window.FIMSel) window.FIMReport.close(); else sh.style.opacity = ""; sh.style.transition = ""; }, 750);   /* v22.4: se nel frattempo si è aperta la segnalazione, questo timer non la chiude */
+      setTimeout(function () { if (window.FIMReport.token() === tk && !window.FIMSel) window.FIMReport.close(); sh.style.opacity = ""; sh.style.transition = ""; }, 750);   /* v22.9: opacità ripristinata SEMPRE, altrimenti la scheda si riapriva invisibile */   /* v22.4: se nel frattempo si è aperta la segnalazione, questo timer non la chiude */
     }, function () { if (R) R.stop(); });   /* scanner chiuso dall'utente: il suono si ferma */
     return true;
   } };
